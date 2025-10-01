@@ -1,4 +1,4 @@
-// app/(dashboard)/roadmap/page.tsx (Corrected)
+// src/app/(dashboard)/roadmap/page.tsx (Updated and Corrected)
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from 'next/link';
@@ -14,6 +14,7 @@ export default async function RoadmapPage() {
     return redirect('/login');
   }
 
+  // Fetch topics from the user's roadmap, including category and order_number
   const { data: userRoadmap, error } = await supabase
     .from('user_roadmap_topics')
     .select(`
@@ -21,7 +22,8 @@ export default async function RoadmapPage() {
         id,
         title,
         description,
-        category
+        category,
+        order_number
       )
     `)
     .eq('user_id', user.id)
@@ -32,22 +34,27 @@ export default async function RoadmapPage() {
     return <p className="text-center text-red-500">Could not load your roadmap.</p>;
   }
 
+  // Group the topics by category
   const groupedRoadmap = userRoadmap?.reduce((acc, item) => {
-    // --- THIS IS THE FIX ---
-    // We check that item.topics is a non-empty array and then access the first element.
-    const topic = item.topics && Array.isArray(item.topics) ? item.topics[0] : null;
-
+    // Supabase joins return the related table as an object if it's a to-one relationship,
+    // which it is in this case. So we can access it directly.
+    const topic = item.topics as any; 
+    
     if (topic) {
       const category = topic.category;
       if (!acc[category]) {
-        acc[category] = [];
+        // Initialize the group and store the order_number of the first topic in that group
+        acc[category] = { topics: [], order_number: topic.order_number };
       }
-      acc[category].push(topic);
+      acc[category].topics.push(topic);
     }
     return acc;
-  }, {} as Record<string, any[]>);
+  }, {} as Record<string, { topics: any[], order_number: number }>);
 
-  const mainTopics = groupedRoadmap ? Object.keys(groupedRoadmap) : [];
+  // Sort the main topics (categories) based on the stored order_number
+  const mainTopics = groupedRoadmap 
+    ? Object.keys(groupedRoadmap).sort((a, b) => groupedRoadmap[a].order_number - groupedRoadmap[b].order_number) 
+    : [];
 
   return (
     <main className="p-6 lg:p-10">
@@ -62,7 +69,12 @@ export default async function RoadmapPage() {
       </div>
       
       {mainTopics.length === 0 ? (
-        <p className="text-center">You don't have a roadmap yet. Go through the onboarding process to create one!</p>
+        <div className="text-center py-10">
+          <p className="text-gray-500">You don't have a roadmap yet.</p>
+          <Link href="/customize-roadmap">
+             <Button className="mt-4">Create Your Roadmap</Button>
+          </Link>
+        </div>
       ) : (
         <div className="max-w-3xl mx-auto">
           <ul className="space-y-4">
@@ -74,7 +86,7 @@ export default async function RoadmapPage() {
                   </div>
                   <div>
                     <h2 className="text-xl font-bold">{category}</h2>
-                    <p className="text-gray-600">Contains {groupedRoadmap[category].length} sub-topics</p>
+                    <p className="text-gray-600">Contains {groupedRoadmap[category].topics.length} sub-topics</p>
                   </div>
                 </div>
               </li>
