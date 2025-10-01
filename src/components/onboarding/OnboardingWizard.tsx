@@ -51,7 +51,7 @@ export default function OnboardingWizard({ user }: { user: User }) {
       loading: 'Generating your personalized roadmap...',
       success: () => {
         // On success, redirect to the homepage. The logic in page.tsx will then show the dashboard.
-        window.location.href = '/';
+        window.location.href = '/customize-roadmap';
         return 'Roadmap generated successfully!';
       },
       error: 'Failed to generate roadmap. Please try again.',

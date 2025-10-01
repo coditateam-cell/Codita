@@ -1,7 +1,10 @@
-import { createServerClient } from '@supabase/ssr';
+// src/lib/supabase/server.ts (Corrected)
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
-export async function createServer() {
+// Ensure the function is declared as 'async'
+export async function createServer() { 
+  // Add the 'await' keyword here
   const cookieStore = await cookies();
 
   return createServerClient(
@@ -9,16 +12,24 @@ export async function createServer() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        getAll() {
-          // Returns all cookies as expected by Supabase
-          return cookieStore.getAll();
+        get(name: string) {
+          return cookieStore.get(name)?.value;
         },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set({ name, value, ...options })
-          );
-        }
-      }
+        set(name: string, value: string, options: CookieOptions) {
+          try {
+            cookieStore.set({ name, value, ...options });
+          } catch (error) {
+            // The `set` method was called from a Server Component.
+          }
+        },
+        remove(name: string, options: CookieOptions) {
+          try {
+            cookieStore.set({ name, value: '', ...options });
+          } catch (error) {
+            // The `delete` method was called from a Server Component.
+          }
+        },
+      },
     }
   );
 }
