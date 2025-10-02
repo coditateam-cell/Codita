@@ -1,3 +1,5 @@
+// src/components/onboarding/LearningStyleStep.tsx (Updated)
+
 interface Props {
   onSelect: (style: string) => void;
 }
@@ -9,6 +11,11 @@ const styleOptions = [
     description: 'Simple, beginner-friendly explanations with lots of examples.',
   },
   {
+    id: 'quite-detailed',
+    title: 'Quite Detailed',
+    description: 'More than the basics, with extra examples and clear explanations.',
+  },
+  {
     id: 'visual',
     title: 'Visual & Interactive',
     description: 'Diagrams, flowcharts, and interactive code snippets.',
@@ -16,12 +23,12 @@ const styleOptions = [
   {
     id: 'in-depth',
     title: 'In-Depth & Detailed',
-    description: 'Full explanations, edge cases, and best practices.',
+    description: 'For mastering concepts. Explores edge cases and best practices.',
   },
   {
     id: 'concise',
     title: 'Concise & To-the-Point',
-    description: 'Code-first with very little theory, ideal for revision.',
+    description: 'Code-first with little theory, ideal for revision.',
   },
   {
     id: 'hands-on',
@@ -39,10 +46,10 @@ export default function LearningStyleStep({ onSelect }: Props) {
           <button
             key={option.id}
             onClick={() => onSelect(option.id)}
-            className="p-4 border rounded-lg text-left hover:bg-gray-50 transition-colors"
+            className="p-4 border rounded-lg text-left hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
           >
             <h3 className="font-bold">{option.title}</h3>
-            <p className="text-sm text-gray-600">{option.description}</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{option.description}</p>
           </button>
         ))}
       </div>
