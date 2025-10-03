@@ -96,6 +96,7 @@ export default function TopicPageClient({
           
           {/* 4. Assignments & Tests Section */}
           <TopicActions 
+            topic={topic}
             topicId={topic.id} 
             assignmentQuestions={assignmentQuestions ?? []}
             testQuestions={testQuestions ?? []}

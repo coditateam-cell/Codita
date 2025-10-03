@@ -1,18 +1,35 @@
-// src/app/learn/[topicId]/page.tsx (Corrected Layout)
+// src/app/learn/[topicId]/page.tsx (Corrected & Updated)
 import { createServer } from '@/lib/supabase/server';
 import { notFound } from 'next/navigation';
-import LearnPageClient from '../LearnPageClient'; // The main layout with the sidebar
-import TopicPageClient from '../TopicPageClient'; // The component that displays topic content
+import LearnPageClient from '../LearnPageClient';
+import TopicPageClient from '../TopicPageClient';
+
+// Helper function to get questions for a specific test type
+async function getTestQuestions(supabase: any, topicId: string, testType: 'assignment' | 'basic') {
+    const { data, error } = await supabase
+        .from('tests')
+        .select('test_questions(questions(*))')
+        .eq('topic_id', topicId)
+        .eq('test_type', testType)
+        .single();
+
+    if (error || !data) {
+        return [];
+    }
+    
+    return data.test_questions.map((item: any) => item.questions).filter(Boolean);
+}
 
 export default async function TopicPage({ params }: { params: { topicId: string } }) {
   const supabase = await createServer();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return notFound();
+    // This should ideally redirect to login, but for now, notFound is fine.
+    notFound();
   }
-
-  // All the data fetching logic remains exactly the same...
+    
+  // --- All existing data fetching remains the same ---
   const { data: profile } = await supabase.from('profiles').select('learning_style').eq('id', user.id).single();
   const learningStyle = profile?.learning_style || 'step-by-step';
 
@@ -41,20 +58,21 @@ export default async function TopicPage({ params }: { params: { topicId: string 
     .eq('topic_id', params.topicId)
     .eq('learning_style', learningStyle)
     .order('order_number');
-
-  const { data: assignmentQuestions } = await supabase.from('questions').select('*').eq('topic_id', params.topicId);
-  const { data: testQuestions } = await supabase.rpc('get_test_questions', { p_topic_id: params.topicId, p_test_type: 'basic' });
+  
   const { data: topicProgress } = await supabase.from('user_topic_progress').select('*').eq('user_id', user.id).eq('topic_id', params.topicId).single();
 
-  // --- THIS IS THE FIX ---
-  // We wrap the TopicPageClient (the content) inside the LearnPageClient (the layout).
+  // --- NEW: Fetch assignment and basic test questions ---
+  const assignmentQuestions = await getTestQuestions(supabase, params.topicId, 'assignment');
+  const basicTestQuestions = await getTestQuestions(supabase, params.topicId, 'basic');
+  // --- END OF NEW ---
+
   return (
     <LearnPageClient>
       <TopicPageClient
           topic={topic}
           contentBlocks={contentBlocks ?? []}
-          assignmentQuestions={assignmentQuestions ?? []}
-          testQuestions={testQuestions ?? []}
+          assignmentQuestions={assignmentQuestions}
+          testQuestions={basicTestQuestions} // Pass the new data
           topicProgress={topicProgress}
           previousTopic={previousTopic}
           nextTopic={nextTopic}

@@ -1,46 +1,55 @@
-// src/components/learn/TopicActions.tsx (Corrected)
+// src/components/learn/TopicActions.tsx (Final Version with Test Modal)
 'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import TheoryQuestion from './TheoryQuestion';
 import CodingQuestion from './CodingQuestion';
 import { Toaster, toast } from 'sonner';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ArrowLeft, ArrowRight, PartyPopper } from 'lucide-react';
 
 // Type definitions
 type Question = { id: string; question_type: 'theory' | 'coding'; question_text: string; options: { [key: string]: string }; correct_answer: string; explanation: string; code_stub?: string | null; };
 type TopicProgress = { assignment_completed?: boolean; level?: string | null; };
 
 interface TopicActionsProps {
+  topic: { id: string; title: string; }; // Add this line
   topicId: string;
   assignmentQuestions: Question[];
   testQuestions: Question[];
   topicProgress: TopicProgress | null;
 }
 
-export default function TopicActions({ topicId, assignmentQuestions, testQuestions, topicProgress }: TopicActionsProps) {
+export default function TopicActions({ topic, topicId, assignmentQuestions, testQuestions, topicProgress }: TopicActionsProps) {
   const router = useRouter();
 
-  // State for Assignment
+  // --- Assignment State ---
   const [isAssignmentOpen, setIsAssignmentOpen] = useState(false);
   const [isSubmittingAssignment, setIsSubmittingAssignment] = useState(false);
   const [isAssignmentSubmitted, setIsAssignmentSubmitted] = useState(false);
-
   const [theoryAnswers, setTheoryAnswers] = useState<{ [key: string]: string }>({});
   const [codingAnswers, setCodingAnswers] = useState<{ [key: string]: string }>({});
   
   const theoryQuestions = assignmentQuestions.filter(q => q.question_type === 'theory');
   const codingQuestions = assignmentQuestions.filter(q => q.question_type === 'coding');
 
+  // --- Test State ---
+  const [isTestOpen, setIsTestOpen] = useState(false);
+  const [testStage, setTestStage] = useState<'progress' | 'results'>('progress');
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [testAnswers, setTestAnswers] = useState<{ [key: string]: string }>({});
+  const [testScore, setTestScore] = useState(0);
+  const [isSavingProgress, setIsSavingProgress] = useState(false);
+
+  // --- Assignment Handlers ---
   const handleTheoryAnswerChange = (questionId: string, selectedOption: string) => {
     setTheoryAnswers(prev => ({ ...prev, [questionId]: selectedOption }));
     if (isAssignmentSubmitted) setIsAssignmentSubmitted(false);
   };
-
+  // ... (other assignment handlers remain the same)
   const handleCodingAnswerChange = (questionId: string, code: string) => {
     setCodingAnswers(prev => ({ ...prev, [questionId]: code }));
     if (isAssignmentSubmitted) setIsAssignmentSubmitted(false);
@@ -58,40 +67,84 @@ export default function TopicActions({ topicId, assignmentQuestions, testQuestio
   const handleMarkAssignmentComplete = async () => {
     setIsSubmittingAssignment(true);
     try {
-      const response = await fetch('/api/progress/assignment', {
+      await fetch('/api/progress/assignment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ topicId }),
       });
-
-      if (!response.ok) throw new Error("Failed to save progress.");
-
-      toast.success("Assignment marked as complete! You can now take the test.");
+      toast.success("Assignment marked complete!");
       setIsAssignmentOpen(false);
       router.refresh();
     } catch (error) {
-      toast.error("An error occurred while saving your progress.");
+      toast.error("Failed to save progress.");
     } finally {
       setIsSubmittingAssignment(false);
     }
   };
 
+  // --- Test Handlers ---
+  const handleTestAnswerChange = (answer: string) => {
+    const questionId = testQuestions[currentQuestionIndex].id;
+    setTestAnswers(prev => ({...prev, [questionId]: answer}));
+  };
+
+  const handleGradeTest = async () => {
+    let correctCount = 0;
+    testQuestions.forEach(q => {
+        if (testAnswers[q.id] === q.correct_answer) {
+            correctCount++;
+        }
+    });
+    const score = Math.round((correctCount / testQuestions.length) * 100);
+    setTestScore(score);
+    setTestStage('results');
+
+    // If passed, save progress
+    if (score >= 80) { // Assuming 80% is the passing score
+        setIsSavingProgress(true);
+        try {
+            await fetch('/api/progress', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topicId, level: 'completed' }),
+            });
+            toast.success("Congratulations! Topic marked as complete.");
+            router.refresh(); // Refresh to update topic status icon
+        } catch (error) {
+            toast.error("Failed to save your mastery level.");
+        } finally {
+            setIsSavingProgress(false);
+        }
+    }
+  };
+  
+  const resetTest = () => {
+      setIsTestOpen(false);
+      setTimeout(() => {
+        setCurrentQuestionIndex(0);
+        setTestAnswers({});
+        setTestScore(0);
+        setTestStage('progress');
+      }, 300); // Delay reset to allow dialog to close smoothly
+  }
 
   return (
     <>
       <Toaster richColors />
-      <div className="mt-8 rounded-lg border bg-white p-6">
-        <h2 className="text-xl font-semibold">Test Your Knowledge</h2>
-        <p className="mt-2 text-gray-500">First, complete the assignment for practice. Then, pass the test to mark the topic as complete.</p>
-        <div className="mt-4 flex gap-4">
+      <div className="mt-8 rounded-lg border bg-background p-6 shadow-sm">
+        <h2 className="text-xl font-semibold">Your Next Step</h2>
+        <p className="mt-2 text-muted-foreground">Complete the assignment, then pass the test to master this topic.</p>
+        <div className="mt-4 flex flex-col sm:flex-row gap-4">
           
+          {/* Assignment Dialog */}
           <Dialog open={isAssignmentOpen} onOpenChange={setIsAssignmentOpen}>
             <DialogTrigger asChild>
-                <Button variant="default" disabled={topicProgress?.assignment_completed}>
-                    {topicProgress?.assignment_completed ? 'Assignment Completed' : 'Start Assignment'}
+                <Button variant="secondary" disabled={topicProgress?.assignment_completed}>
+                    {topicProgress?.assignment_completed ? 'Assignment Done ✓' : '1. Start Assignment'}
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
+            {/* ... Assignment DialogContent remains the same */}
+             <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
               <DialogHeader>
                 <DialogTitle>Assignment</DialogTitle>
                 <DialogDescription>
@@ -123,7 +176,6 @@ export default function TopicActions({ topicId, assignmentQuestions, testQuestio
                             userCode={codingAnswers[q.id] || q.code_stub || ''}
                             onCodeChange={(code) => handleCodingAnswerChange(q.id, code)}
                             isSubmitted={isAssignmentSubmitted}
-                            // Simple check for demonstration in assignments
                             isCorrect={isAssignmentSubmitted ? (codingAnswers[q.id] || '').includes(q.correct_answer) : null}
                         />
                     ))}
@@ -142,9 +194,78 @@ export default function TopicActions({ topicId, assignmentQuestions, testQuestio
             </DialogContent>
           </Dialog>
 
-          <Button variant="outline" disabled>
-            Take Basic Test
-          </Button>
+          {/* Test Dialog */}
+          <Dialog open={isTestOpen} onOpenChange={setIsTestOpen}>
+            <DialogTrigger asChild>
+                <Button variant="default" disabled={!topicProgress?.assignment_completed || topicProgress?.level === 'completed' || testQuestions.length === 0}>
+    {topicProgress?.level === 'completed' ? 'Test Passed ✓' : (testQuestions.length > 0 ? '2. Take Basic Test' : 'Test Not Available')}
+</Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl">
+    {testQuestions.length === 0 ? (
+        <div className="text-center p-8">
+            <DialogHeader>
+                <DialogTitle>Test Not Available</DialogTitle>
+                <DialogDescription>
+                    There are no questions assigned to this test yet. Please check back later.
+                </DialogDescription>
+            </DialogHeader>
+        </div>
+    ) : testStage === 'progress' ? (
+        <>
+            <DialogHeader>
+                            <DialogTitle>Basic Test: {topic.title}</DialogTitle>
+                            <DialogDescription>
+                                Question {currentQuestionIndex + 1} of {testQuestions.length}
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="py-4">
+                            <TheoryQuestion
+                                question={testQuestions[currentQuestionIndex]}
+                                userAnswer={testAnswers[testQuestions[currentQuestionIndex].id] || null}
+                                onAnswerChange={handleTestAnswerChange}
+                                isSubmitted={false}
+                                isCorrect={null}
+                            />
+                        </div>
+                        <DialogFooter className="justify-between">
+                            <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)} disabled={currentQuestionIndex === 0}>
+                                <ArrowLeft className="mr-2 h-4 w-4"/> Previous
+                            </Button>
+                            {currentQuestionIndex < testQuestions.length - 1 ? (
+                                <Button onClick={() => setCurrentQuestionIndex(p => p + 1)}>
+                                    Next <ArrowRight className="ml-2 h-4 w-4"/>
+                                </Button>
+                            ) : (
+                                <Button onClick={handleGradeTest} className="bg-green-600 hover:bg-green-700">
+                                    Finish & Grade Test
+                                </Button>
+                            )}
+                        </DialogFooter>
+                    </>
+                ) : (
+                    <>
+                        <DialogHeader className="text-center">
+                            <DialogTitle className="text-2xl">Test Complete!</DialogTitle>
+                             <div className="flex justify-center py-4">
+                                <PartyPopper className={`h-16 w-16 ${testScore >= 80 ? 'text-green-500' : 'text-red-500'}`} />
+                            </div>
+                            <p className="text-5xl font-bold my-2">{testScore}%</p>
+                            <DialogDescription className="text-base">
+                                {testScore >= 80 ? "Great work! You've passed the test and mastered the basics." : "You didn't pass this time. Review the material and try again!"}
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="justify-center">
+                           {isSavingProgress ? (
+                               <Button disabled><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</Button>
+                           ) : (
+                               <Button onClick={resetTest}>Close</Button>
+                           )}
+                        </DialogFooter>
+                    </>
+                )}
+            </DialogContent>
+          </Dialog>
 
         </div>
       </div>
