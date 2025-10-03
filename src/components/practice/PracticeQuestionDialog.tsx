@@ -1,14 +1,25 @@
-// src/components/practice/PracticeQuestionDialog.tsx
+// src/components/practice/PracticeQuestionDialog.tsx (Fully Corrected)
 'use client';
 
-import { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import TheoryQuestion from '@/components/learn/TheoryQuestion';
 import CodingQuestion from '@/components/learn/CodingQuestion';
 import { Button } from '@/components/ui/button';
+import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 
-// Re-defining type here for clarity
-type Question = { id: string; question_type: 'theory' | 'coding'; difficulty: string; question_text: string; topic: { id: string, title: string } | null; options: any; correct_answer: string; explanation: string; code_stub?: string | null; };
+type Question = {
+    id: string;
+    question_type: 'theory' | 'coding';
+    difficulty: string;
+    question_text: string;
+    topic: { id: string, title: string } | null;
+    options: any;
+    correct_answer: string;
+    explanation: string;
+    code_stub?: string | null;
+};
 
 interface PracticeQuestionDialogProps {
     question: Question | null;
@@ -17,44 +28,97 @@ interface PracticeQuestionDialogProps {
 }
 
 export default function PracticeQuestionDialog({ question, isOpen, onOpenChange }: PracticeQuestionDialogProps) {
-    // This component now manages its own state, which is much more stable.
-    const [currentAnswer, setCurrentAnswer] = useState<string | null>(null);
+    const [userAnswer, setUserAnswer] = useState<string | null>(null);
     const [isSubmitted, setIsSubmitted] = useState(false);
+    const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
+    const [isChecking, setIsChecking] = useState(false);
 
-    // Reset state when the dialog closes or the question changes
-    if (!isOpen && (currentAnswer || isSubmitted)) {
-        setCurrentAnswer(null);
-        setIsSubmitted(false);
-    }
+    // Effect to reset state when the question changes or the dialog opens/closes
+    useEffect(() => {
+        if (isOpen && question) {
+            setUserAnswer(question.question_type === 'coding' ? question.code_stub || '' : null);
+            setIsSubmitted(false);
+            setIsCorrect(null);
+        }
+    }, [question, isOpen]);
 
     if (!question) {
         return null;
     }
 
+    const handleCheckAnswer = async () => {
+        if (userAnswer === null || userAnswer.trim() === '') {
+            toast.error("Please provide an answer.");
+            return;
+        }
+
+        setIsChecking(true);
+        let result = false;
+
+        if (question.question_type === 'theory') {
+            result = userAnswer === question.correct_answer;
+        } else if (question.question_type === 'coding') {
+            try {
+                const response = await fetch('/api/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: userAnswer, language: 'python' }),
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error);
+
+                // Trim whitespace from both the API output and the correct answer for a reliable comparison
+                const output = data.output?.trim() || '';
+                result = output === question.correct_answer.trim();
+
+            } catch (error: any) {
+                toast.error(`Execution failed: ${error.message}`);
+                setIsChecking(false);
+                return;
+            }
+        }
+
+        setIsCorrect(result);
+        setIsSubmitted(true);
+        setIsChecking(false);
+        toast[result ? 'success' : 'error'](result ? 'Correct!' : 'Incorrect. Try again!');
+    };
+
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-3xl">
+            <DialogContent className="max-w-4xl h-[85vh] flex flex-col">
                 <DialogHeader>
-                    <DialogTitle>{question.topic?.title || 'Question'}</DialogTitle>
+                    <DialogTitle>{question.topic?.title || 'Practice Question'}</DialogTitle>
+                    <DialogDescription>
+                        {question.question_type === 'theory' ? 'Select the correct option.' : 'Write the code to solve the problem.'}
+                    </DialogDescription>
                 </DialogHeader>
-                <div className="max-h-[70vh] overflow-y-auto p-4">
-                    {question.question_type === 'theory' && (
-                        <>
-                            <TheoryQuestion 
-                                question={question} 
-                                userAnswer={currentAnswer} 
-                                onAnswerChange={setCurrentAnswer} // This will now work reliably
-                                isSubmitted={isSubmitted}
-                            />
-                            <Button onClick={() => setIsSubmitted(true)} disabled={!currentAnswer}>
-                                Check Answer
-                            </Button>
-                        </>
+
+                <div className="flex-1 overflow-y-auto p-1 pr-4">
+                    {question.question_type === 'theory' ? (
+                        <TheoryQuestion
+                            question={question}
+                            userAnswer={userAnswer}
+                            onAnswerChange={setUserAnswer}
+                            isSubmitted={isSubmitted}
+                            isCorrect={isCorrect}
+                        />
+                    ) : (
+                        <CodingQuestion
+                            question={question}
+                            userCode={userAnswer || ''}
+                            onCodeChange={setUserAnswer}
+                            isSubmitted={isSubmitted}
+                            isCorrect={isCorrect}
+                        />
                     )}
-                    {question.question_type === 'coding' && (
-                        // We will upgrade this part in the next step
-                        <CodingQuestion question={question} />
-                    )}
+                </div>
+
+                <div className="p-4 border-t flex justify-end">
+                    <Button onClick={handleCheckAnswer} disabled={isChecking || isSubmitted}>
+                        {isChecking && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {isChecking ? 'Checking...' : 'Check Answer'}
+                    </Button>
                 </div>
             </DialogContent>
         </Dialog>

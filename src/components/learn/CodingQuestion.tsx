@@ -1,76 +1,42 @@
-// src/components/learn/CodingQuestion.tsx (Corrected)
+// src/components/learn/CodingQuestion.tsx (Fully Corrected)
 'use client';
 
-import { useState } from 'react';
 import CodeEditor from './CodeEditor';
-import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
+import { CheckCircle2, XCircle } from 'lucide-react';
 
 type Question = {
   id: string;
   question_text: string;
   code_stub?: string | null;
+  explanation?: string | null;
+  correct_answer: string;
 };
 
-export default function CodingQuestion({ question }: { question: Question }) {
-  const [code, setCode] = useState(question.code_stub || '');
-  const [output, setOutput] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+interface CodingQuestionProps {
+    question: Question;
+    userCode: string;
+    onCodeChange: (code: string) => void;
+    isSubmitted: boolean;
+    isCorrect: boolean | null;
+}
 
-  const handleCodeChange = (value: string | undefined) => {
-    setCode(value || '');
-  };
-
-  const handleRunCode = async () => {
-    setIsLoading(true);
-    setOutput(null);
-    try {
-      const response = await fetch('/api/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, language: 'python' }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Something went wrong');
-      }
-
-      setOutput(data.output || 'No output.');
-
-    } catch (error: any) {
-      setOutput(`Error: ${error.message}`);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
+export default function CodingQuestion({ question, userCode, onCodeChange, isSubmitted, isCorrect }: CodingQuestionProps) {
   return (
-    <div className="mb-8 border-b pb-6">
-      <p className="font-medium whitespace-pre-wrap">{question.question_text}</p>
-      <div className="mt-4">
-        {/* --- THIS IS THE CORRECTED LINE --- */}
-        <CodeEditor initialCode={code} onChange={handleCodeChange} />
-      </div>
-      <div className="mt-4 flex items-center gap-4">
-        <Button onClick={handleRunCode} disabled={isLoading}>
-          {isLoading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Running...
-            </>
-          ) : (
-            'Run Code'
-          )}
-        </Button>
-      </div>
-      {output && (
-        <div className="mt-4">
-          <h4 className="font-semibold text-sm">Output:</h4>
-          <pre className="mt-2 w-full rounded-md bg-gray-900 p-4 text-sm text-white whitespace-pre-wrap">
-            {output}
-          </pre>
+    <div className="mb-8 pb-6">
+      <p className="font-medium whitespace-pre-wrap mb-4">{question.question_text}</p>
+      
+      <CodeEditor initialCode={userCode} onChange={(value) => onCodeChange(value || '')} />
+
+      {isSubmitted && isCorrect !== null && (
+        <div
+          className={`mt-6 flex items-start gap-3 rounded-lg p-4 text-sm
+            ${isCorrect ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'}`}
+        >
+          {isCorrect ? <CheckCircle2 className="h-5 w-5 flex-shrink-0 mt-0.5 text-green-600" /> : <XCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-red-600" />}
+          <div>
+            <p className="font-bold text-base">{isCorrect ? 'Correct!' : 'Incorrect.'}</p>
+            {question.explanation && <p className="mt-2 whitespace-pre-wrap">{question.explanation}</p>}
+          </div>
         </div>
       )}
     </div>

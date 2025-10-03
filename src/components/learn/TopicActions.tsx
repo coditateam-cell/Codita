@@ -1,4 +1,4 @@
-// src/components/learn/TopicActions.tsx (Updated)
+// src/components/learn/TopicActions.tsx (Corrected)
 'use client';
 
 import { useState } from 'react';
@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import TheoryQuestion from './TheoryQuestion';
 import CodingQuestion from './CodingQuestion';
 import { Toaster, toast } from 'sonner';
-import { Loader2, ArrowLeft, ArrowRight, PartyPopper } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 // Type definitions
 type Question = { id: string; question_type: 'theory' | 'coding'; question_text: string; options: { [key: string]: string }; correct_answer: string; explanation: string; code_stub?: string | null; };
@@ -29,26 +29,30 @@ export default function TopicActions({ topicId, assignmentQuestions, testQuestio
   const [isAssignmentOpen, setIsAssignmentOpen] = useState(false);
   const [isSubmittingAssignment, setIsSubmittingAssignment] = useState(false);
   const [isAssignmentSubmitted, setIsAssignmentSubmitted] = useState(false);
-  const [assignmentAnswers, setAssignmentAnswers] = useState<{ [key: string]: string }>({});
+
+  const [theoryAnswers, setTheoryAnswers] = useState<{ [key: string]: string }>({});
+  const [codingAnswers, setCodingAnswers] = useState<{ [key: string]: string }>({});
   
   const theoryQuestions = assignmentQuestions.filter(q => q.question_type === 'theory');
   const codingQuestions = assignmentQuestions.filter(q => q.question_type === 'coding');
 
-  const handleAssignmentAnswerChange = (questionId: string, selectedOption: string) => {
-    setAssignmentAnswers(prev => ({ ...prev, [questionId]: selectedOption }));
-    // If user changes an answer, reset the "submitted" state to allow re-checking
-    if (isAssignmentSubmitted) {
-        setIsAssignmentSubmitted(false);
-    }
+  const handleTheoryAnswerChange = (questionId: string, selectedOption: string) => {
+    setTheoryAnswers(prev => ({ ...prev, [questionId]: selectedOption }));
+    if (isAssignmentSubmitted) setIsAssignmentSubmitted(false);
+  };
+
+  const handleCodingAnswerChange = (questionId: string, code: string) => {
+    setCodingAnswers(prev => ({ ...prev, [questionId]: code }));
+    if (isAssignmentSubmitted) setIsAssignmentSubmitted(false);
   };
 
   const checkAssignmentAnswers = () => {
-    if (Object.keys(assignmentAnswers).length < theoryQuestions.length) {
+    if (Object.keys(theoryAnswers).length < theoryQuestions.length) {
         toast.error("Please answer all theory questions before submitting.");
         return;
     }
     setIsAssignmentSubmitted(true);
-    // You could add scoring logic here if needed
+    toast.info("Answers checked! Review your feedback.");
   };
   
   const handleMarkAssignmentComplete = async () => {
@@ -63,8 +67,8 @@ export default function TopicActions({ topicId, assignmentQuestions, testQuestio
       if (!response.ok) throw new Error("Failed to save progress.");
 
       toast.success("Assignment marked as complete! You can now take the test.");
-      setIsAssignmentOpen(false); // Close the dialog
-      router.refresh(); // Refresh server components to get new progress state
+      setIsAssignmentOpen(false);
+      router.refresh();
     } catch (error) {
       toast.error("An error occurred while saving your progress.");
     } finally {
@@ -81,7 +85,6 @@ export default function TopicActions({ topicId, assignmentQuestions, testQuestio
         <p className="mt-2 text-gray-500">First, complete the assignment for practice. Then, pass the test to mark the topic as complete.</p>
         <div className="mt-4 flex gap-4">
           
-          {/* Assignment Modal */}
           <Dialog open={isAssignmentOpen} onOpenChange={setIsAssignmentOpen}>
             <DialogTrigger asChild>
                 <Button variant="default" disabled={topicProgress?.assignment_completed}>
@@ -92,37 +95,45 @@ export default function TopicActions({ topicId, assignmentQuestions, testQuestio
               <DialogHeader>
                 <DialogTitle>Assignment</DialogTitle>
                 <DialogDescription>
-                  Practice what you've learned with these theory and coding questions.
+                  Practice what you've learned. Check your answers, then mark as complete.
                 </DialogDescription>
               </DialogHeader>
               <Tabs defaultValue="theory" className="flex-1 flex flex-col overflow-hidden">
-                <TabsList className="w-full">
-                  <TabsTrigger value="theory" className="flex-1">Theory</TabsTrigger>
-                  <TabsTrigger value="programs" className="flex-1">Programs</TabsTrigger>
+                <TabsList className="w-full grid grid-cols-2">
+                  <TabsTrigger value="theory">Theory ({theoryQuestions.length})</TabsTrigger>
+                  <TabsTrigger value="programs">Programs ({codingQuestions.length})</TabsTrigger>
                 </TabsList>
                 <TabsContent value="theory" className="flex-1 overflow-y-auto p-4">
                   {theoryQuestions.map(q => (
-    <TheoryQuestion 
-      key={q.id}
-      question={q}
-      userAnswer={assignmentAnswers[q.id] || null}
-      // --- THIS IS THE CHANGE ---
-      onAnswerChange={(answer) => handleAssignmentAnswerChange(q.id, answer)}
-                      isSubmitted={isAssignmentSubmitted}
+                    <TheoryQuestion 
+                        key={q.id}
+                        question={q}
+                        userAnswer={theoryAnswers[q.id] || null}
+                        onAnswerChange={(answer) => handleTheoryAnswerChange(q.id, answer)}
+                        isSubmitted={isAssignmentSubmitted}
+                        isCorrect={isAssignmentSubmitted ? theoryAnswers[q.id] === q.correct_answer : null}
                     />
                   ))}
                 </TabsContent>
                 <TabsContent value="programs" className="flex-1 overflow-y-auto p-4">
                     {codingQuestions.map(q => (
-                        <CodingQuestion key={q.id} question={q} />
+                        <CodingQuestion
+                            key={q.id}
+                            question={q}
+                            userCode={codingAnswers[q.id] || q.code_stub || ''}
+                            onCodeChange={(code) => handleCodingAnswerChange(q.id, code)}
+                            isSubmitted={isAssignmentSubmitted}
+                            // Simple check for demonstration in assignments
+                            isCorrect={isAssignmentSubmitted ? (codingAnswers[q.id] || '').includes(q.correct_answer) : null}
+                        />
                     ))}
                 </TabsContent>
               </Tabs>
-              <DialogFooter>
+              <DialogFooter className="border-t pt-4">
                   {isAssignmentSubmitted ? (
-                      <Button onClick={handleMarkAssignmentComplete} disabled={isSubmittingAssignment}>
+                      <Button onClick={handleMarkAssignmentComplete} disabled={isSubmittingAssignment} className="bg-green-600 hover:bg-green-700">
                           {isSubmittingAssignment && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                          Mark as Complete
+                          Mark as Complete & Close
                       </Button>
                   ) : (
                       <Button onClick={checkAssignmentAnswers}>Check Answers</Button>
@@ -131,7 +142,6 @@ export default function TopicActions({ topicId, assignmentQuestions, testQuestio
             </DialogContent>
           </Dialog>
 
-          {/* Test Modal (Still disabled, but ready for next step) */}
           <Button variant="outline" disabled>
             Take Basic Test
           </Button>
