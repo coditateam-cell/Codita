@@ -1,7 +1,7 @@
-// src/components/admin/EditTopicForm.tsx (Final Version with all fixes)
+// src/components/admin/EditTopicForm.tsx (Full and Uncollapsed Code)
 'use client';
 
-import { useState, useEffect } from 'react'; // Import useEffect
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,12 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ContentBlockRenderer from '@/components/learn/ContentBlockRenderer';
 import { toast } from 'sonner';
 import { ArrowLeft, Eye, PlusCircle, Save, Trash2, Loader2, Table } from 'lucide-react';
 import CodeEditor from '@/components/learn/CodeEditor';
+import RichTextEditor from './RichTextEditor';
 
 type Topic = { id: string; title: string; category: string; order_number: number; };
 type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table'; block_data: any; order_number: number; learning_style: string; };
@@ -43,11 +44,9 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
     const [editingBlock, setEditingBlock] = useState<ContentBlock | null>(null);
     const [currentBlockContent, setCurrentBlockContent] = useState('');
 
-    // --- FIX: Sync state with server data after refresh ---
     useEffect(() => {
         setContentBlocks(initialContentBlocks);
     }, [initialContentBlocks]);
-    // --- END OF FIX ---
 
     const handleTopicChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { id, value } = e.target;
@@ -64,7 +63,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             });
             if (!response.ok) throw new Error("Failed to save topic details.");
             toast.success("Topic details saved!");
-            router.refresh(); // This re-fetches server data, the useEffect above will handle the update
+            router.refresh();
         } catch (error) {
             toast.error("Error saving topic details.");
         } finally {
@@ -77,22 +76,31 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
         const newOrderNumber = blocksForCurrentStyle.length > 0 ? Math.max(...blocksForCurrentStyle.map(b => b.order_number)) + 1 : 1;
         
         let defaultData;
-        if (type === 'text') defaultData = { content: 'New text block...' };
-        else if (type === 'code') defaultData = { language: 'python', code: '# New code block...' };
-        else defaultData = { headers: ["Header 1", "Header 2"], rows: [["Data A1", "Data A2"], ["Data B1", "Data B2"]] };
+        if (type === 'text') {
+            defaultData = { content: '<p>New text block...</p>' };
+        } else if (type === 'code') {
+            defaultData = { language: 'python', code: '# New code block...' };
+        } else {
+            defaultData = { headers: ["Header 1", "Header 2"], rows: [["Data A1", "Data A2"], ["Data B1", "Data B2"]] };
+        }
 
         try {
             const response = await fetch('/api/admin/content-blocks', {
                 method: 'POST',
-                body: JSON.stringify({ topic_id: topic.id, block_type: type, block_data: defaultData, order_number: newOrderNumber, learning_style: activeTab }),
+                body: JSON.stringify({
+                    topic_id: topic.id,
+                    block_type: type,
+                    block_data: defaultData,
+                    order_number: newOrderNumber,
+                    learning_style: activeTab,
+                }),
                 headers: { 'Content-Type': 'application/json' },
             });
+             const responseBody = await response.json();
             if (!response.ok) {
-                const err = await response.json();
-                throw new Error(err.error);
+                throw new Error(responseBody.error || 'An unknown error occurred on the server.');
             }
-            const newBlock = await response.json();
-            setContentBlocks(prev => [...prev, newBlock]);
+            setContentBlocks(prev => [...prev, responseBody]);
             toast.success(`New ${type} block added!`);
         } catch (error: any) {
             toast.error(`Error adding block: ${error.message}`);
@@ -102,9 +110,13 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
     const openEditDialog = (block: ContentBlock) => {
         setEditingBlock(block);
         let content;
-        if (block.block_type === 'text') content = block.block_data.content;
-        else if (block.block_type === 'code') content = block.block_data.code;
-        else content = JSON.stringify(block.block_data, null, 2);
+        if (block.block_type === 'text') {
+            content = block.block_data.content;
+        } else if (block.block_type === 'code') {
+            content = block.block_data.code;
+        } else {
+            content = JSON.stringify(block.block_data, null, 2);
+        }
         setCurrentBlockContent(content);
         setIsEditDialogOpen(true);
     };
@@ -114,9 +126,13 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
         setIsSaving(true);
         let updatedBlockData;
         try {
-            if (editingBlock.block_type === 'text') updatedBlockData = { content: currentBlockContent };
-            else if (editingBlock.block_type === 'code') updatedBlockData = { ...editingBlock.block_data, code: currentBlockContent };
-            else updatedBlockData = JSON.parse(currentBlockContent);
+            if (editingBlock.block_type === 'text') {
+                updatedBlockData = { content: currentBlockContent };
+            } else if (editingBlock.block_type === 'code') {
+                updatedBlockData = { ...editingBlock.block_data, code: currentBlockContent };
+            } else {
+                updatedBlockData = JSON.parse(currentBlockContent);
+            }
         } catch (e) {
             toast.error("Invalid Table JSON. Please check the format.");
             setIsSaving(false);
@@ -127,7 +143,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             const response = await fetch(`/api/admin/content-blocks/${editingBlock.id}`, {
                 method: 'PUT',
                 body: JSON.stringify({ block_data: updatedBlockData }),
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json' }
             });
             if (!response.ok) throw new Error("Failed to update block.");
             const updatedBlock = await response.json();
@@ -171,13 +187,23 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                     <p className="text-gray-500">Manage topic details and build your content with blocks.</p>
                 </div>
                 <div className="flex gap-2">
-                    <Dialog><DialogTrigger asChild><Button variant="outline"><Eye className="mr-2 h-4 w-4" />Preview</Button></DialogTrigger>
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button variant="outline"><Eye className="mr-2 h-4 w-4" />Preview</Button>
+                        </DialogTrigger>
                         <DialogContent className="max-w-3xl">
-                            <DialogHeader><DialogTitle>{topicDetails.title} (Preview: {learningStyles.find(ls => ls.id === activeTab)?.title})</DialogTitle></DialogHeader>
-                            <div className="prose dark:prose-invert max-w-none max-h-[70vh] overflow-y-auto p-4">{blocksForPreview.sort((a,b) => a.order_number - b.order_number).map((block) => (<ContentBlockRenderer key={block.id} block={block} />))}</div>
+                            <DialogHeader>
+                                <DialogTitle>{topicDetails.title} (Preview: {learningStyles.find(ls => ls.id === activeTab)?.title})</DialogTitle>
+                            </DialogHeader>
+                            <div className="prose dark:prose-invert max-w-none max-h-[70vh] overflow-y-auto p-4">
+                                {blocksForPreview.sort((a,b) => a.order_number - b.order_number).map((block) => (<ContentBlockRenderer key={block.id} block={block} />))}
+                            </div>
                         </DialogContent>
                     </Dialog>
-                    <Button onClick={handleSaveTopic} disabled={isSaving}><Save className="mr-2 h-4 w-4" />{isSaving ? 'Saving...' : 'Save Changes'}</Button>
+                    <Button onClick={handleSaveTopic} disabled={isSaving}>
+                        <Save className="mr-2 h-4 w-4" />
+                        {isSaving ? 'Saving...' : 'Save Changes'}
+                    </Button>
                 </div>
             </div>
             
@@ -191,10 +217,15 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             </Card>
 
             <Card>
-                <CardHeader><CardTitle>Content Blocks</CardTitle><CardDescription>Click any block to edit its content.</CardDescription></CardHeader>
+                <CardHeader>
+                    <CardTitle>Content Blocks</CardTitle>
+                    <CardDescription>Click any block to edit its content.</CardDescription>
+                </CardHeader>
                 <CardContent>
                     <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                        <TabsList className="grid w-full grid-cols-6">{learningStyles.map(ls => (<TabsTrigger key={ls.id} value={ls.id}>{ls.title}</TabsTrigger>))}</TabsList>
+                        <TabsList className="grid w-full grid-cols-6">
+                            {learningStyles.map(ls => (<TabsTrigger key={ls.id} value={ls.id}>{ls.title}</TabsTrigger>))}
+                        </TabsList>
                         {learningStyles.map(ls => (
                             <TabsContent key={ls.id} value={ls.id} className="mt-4">
                                 <div className="space-y-4">
@@ -202,7 +233,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                                         <div key={block.id} onClick={() => openEditDialog(block)} className="p-4 border rounded-md bg-background hover:bg-muted/50 cursor-pointer transition-colors">
                                             <p className="font-mono text-xs text-muted-foreground">BLOCK {index + 1}: {block.block_type.toUpperCase()}</p>
                                             <div className="mt-2 p-2 border-l-4 pointer-events-none">
-                                                {block.block_type === 'text' && <p className="text-sm line-clamp-2">{block.block_data.content}</p>}
+                                                {block.block_type === 'text' && <div className="text-sm line-clamp-2" dangerouslySetInnerHTML={{ __html: block.block_data.content }} />}
                                                 {block.block_type === 'code' && <pre className="text-sm bg-muted p-2 rounded-md truncate"><code>{block.block_data.code}</code></pre>}
                                                 {block.block_type === 'table' && <p className="text-sm text-muted-foreground italic">Table with {block.block_data.headers.length} columns and {block.block_data.rows.length} rows.</p>}
                                             </div>
@@ -222,16 +253,19 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             </Card>
 
             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-                <DialogContent className="sm:max-w-2xl">
+                <DialogContent className="max-w-3xl">
                     <DialogHeader><DialogTitle>Edit Content Block</DialogTitle></DialogHeader>
                     <div className="py-4">
-                        {editingBlock?.block_type === 'text' && <Textarea value={currentBlockContent} onChange={(e) => setCurrentBlockContent(e.target.value)} className="min-h-[300px]" />}
+                        {editingBlock?.block_type === 'text' && <RichTextEditor content={currentBlockContent} onChange={setCurrentBlockContent} />}
                         {editingBlock?.block_type === 'code' && <CodeEditor initialCode={currentBlockContent} onChange={(value) => setCurrentBlockContent(value || '')} />}
                         {editingBlock?.block_type === 'table' && <div><Label>Table Data (JSON)</Label><Textarea value={currentBlockContent} onChange={(e) => setCurrentBlockContent(e.target.value)} className="min-h-[300px] font-mono"/></div>}
                     </div>
                     <DialogFooter className="justify-between">
                         <Button variant="destructive" onClick={handleDeleteBlock} disabled={isSaving}>{isSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Trash2 className="h-4 w-4" />}</Button>
-                        <div><DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose><Button onClick={handleUpdateBlock} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save</Button></div>
+                        <div>
+                            <Button variant="ghost" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
+                            <Button onClick={handleUpdateBlock} disabled={isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Changes</Button>
+                        </div>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

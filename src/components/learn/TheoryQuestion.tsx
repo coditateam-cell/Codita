@@ -17,7 +17,7 @@ type Question = {
 interface TheoryQuestionProps {
   question: Question;
   userAnswer: string | null;
-  onAnswerChange: (questionId: string, selectedOption: string) => void;
+  onAnswerChange: (selectedOption: string) => void;
   isSubmitted: boolean;
 }
 
@@ -30,7 +30,7 @@ export default function TheoryQuestion({ question, userAnswer, onAnswerChange, i
       <p className="font-medium">{question.question_text}</p>
       
       <RadioGroup
-        onValueChange={(value) => onAnswerChange(question.id, value)}
+        onValueChange={(value) => onAnswerChange(value)}
         value={userAnswer || ''}
         className="mt-4 space-y-3"
         disabled={isSubmitted}

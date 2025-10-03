@@ -1,11 +1,11 @@
-// src/components/learn/TopicSidebar.tsx (Corrected)
+// src/components/learn/TopicSidebar.tsx (Enhanced UI)
 'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Circle, CheckCircle2, ChevronDown } from 'lucide-react';
-import { GroupedTopics, Topic } from '@/app/learn/LearnPageClient';
+import { GroupedTopics } from '@/app/learn/LearnPageClient'; // Assuming type is exported from here
 
 type UserProgress = { topic_id: string; level: string; };
 
@@ -23,6 +23,7 @@ export default function TopicSidebar({ groupedTopics, userProgress }: TopicSideb
     setOpenCategory(openCategory === category ? null : category);
   };
   
+  // Effect to auto-open the category of the active topic
   useEffect(() => {
     if (groupedTopics && groupedTopics.length > 0) {
       const activeTopic = groupedTopics.flatMap(g => g.topics).find(t => pathname === `/learn/${t.id}`);
@@ -30,27 +31,28 @@ export default function TopicSidebar({ groupedTopics, userProgress }: TopicSideb
         setOpenCategory(activeTopic.category);
       }
     }
-  // The fix is to remove 'openCategory' from this dependency array
+  // The dependency array is intentionally limited to avoid re-closing the accordion on navigation
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupedTopics, pathname]);
 
   return (
-    <aside className="hidden md:flex flex-col w-72 border-r bg-gray-50/50">
-      <div className="flex-1 py-2">
+    <aside className="hidden md:flex flex-col w-72 border-r bg-muted/30 shrink-0">
+      <div className="flex-1 py-2 overflow-y-auto">
         <h2 className="px-4 py-2 text-lg font-semibold tracking-tight">Your Roadmap</h2>
-        <nav className="grid items-start px-4 text-sm font-medium">
+        <nav className="grid items-start px-2 text-sm font-medium">
           {groupedTopics && groupedTopics.map((group) => (
-            <div key={group.category}>
+            <div key={group.category} className="py-2">
               <button
                 onClick={() => handleToggleCategory(group.category)}
-                className="flex items-center justify-between w-full rounded-lg px-3 py-2.5 text-left font-semibold transition-all hover:bg-gray-200"
+                className="flex items-center justify-between w-full rounded-lg px-3 py-2.5 text-left font-semibold transition-all hover:bg-accent"
               >
-                {group.category}
+                <span>{group.category}</span>
                 <ChevronDown
                   className={`h-4 w-4 transition-transform ${openCategory === group.category ? 'rotate-180' : ''}`}
                 />
               </button>
               {openCategory === group.category && (
-                <div className="pl-4 mt-1 space-y-1">
+                <div className="pl-4 mt-2 space-y-1 border-l-2 ml-4">
                   {group.topics.map((topic) => {
                     const isCompleted = completedTopics.has(topic.id);
                     const isActive = pathname === `/learn/${topic.id}`;
@@ -58,12 +60,16 @@ export default function TopicSidebar({ groupedTopics, userProgress }: TopicSideb
                       <Link
                         key={topic.id}
                         href={`/learn/${topic.id}`}
-                        className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all ${
-                          isActive ? 'bg-gray-200 text-gray-900' : 'text-gray-500 hover:text-gray-900'
+                        className={`flex items-center gap-3 rounded-md px-3 py-2 transition-all ${
+                          isActive 
+                            ? 'bg-primary text-primary-foreground' 
+                            : isCompleted 
+                            ? 'text-muted-foreground hover:text-foreground'
+                            : 'text-foreground/70 hover:text-foreground'
                         }`}
                       >
-                        {isCompleted ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Circle className="h-4 w-4 fill-current text-gray-400" />}
-                        <span>{topic.title}</span>
+                        {isCompleted ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Circle className="h-4 w-4 text-muted-foreground/50 fill-current" />}
+                        <span className="flex-1">{topic.title}</span>
                       </Link>
                     );
                   })}

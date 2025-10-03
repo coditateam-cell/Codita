@@ -102,11 +102,12 @@ export default function TopicActions({ topicId, assignmentQuestions, testQuestio
                 </TabsList>
                 <TabsContent value="theory" className="flex-1 overflow-y-auto p-4">
                   {theoryQuestions.map(q => (
-                    <TheoryQuestion 
-                      key={q.id}
-                      question={q}
-                      userAnswer={assignmentAnswers[q.id] || null}
-                      onAnswerChange={handleAssignmentAnswerChange}
+    <TheoryQuestion 
+      key={q.id}
+      question={q}
+      userAnswer={assignmentAnswers[q.id] || null}
+      // --- THIS IS THE CHANGE ---
+      onAnswerChange={(answer) => handleAssignmentAnswerChange(q.id, answer)}
                       isSubmitted={isAssignmentSubmitted}
                     />
                   ))}
