@@ -66,13 +66,7 @@ export default function TopicPageClient({
       {/* 2. Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto p-6 md:p-8">
         <div className="max-w-4xl mx-auto">
-          <div className={
-            `prose prose-lg dark:prose-invert max-w-none 
-            prose-headings:font-bold prose-headings:text-foreground 
-            prose-p:text-foreground/80 
-            prose-strong:text-primary 
-            prose-li:marker:text-primary`
-          }>
+          <div className="prose dark:prose-invert max-w-none">
             {contentBlocks && contentBlocks.length > 0 ? (
                 contentBlocks.map((block) => (
                     <ContentBlockRenderer key={block.id} block={block} />

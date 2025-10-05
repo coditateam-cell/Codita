@@ -1,4 +1,4 @@
-// src/components/admin/RichTextEditor.tsx (Updated with Font Size Control)
+// src/components/admin/RichTextEditor.tsx (Updated with Lists)
 'use client';
 
 import { useEditor, EditorContent, Editor } from '@tiptap/react';
@@ -6,7 +6,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
 import {TextStyle} from '@tiptap/extension-text-style';
 import { Color } from '@tiptap/extension-color';
-import { Bold, Highlighter } from 'lucide-react';
+import { Bold, Highlighter, List, ListOrdered } from 'lucide-react'; // Import list icons
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -33,7 +33,6 @@ const Toolbar = ({ editor }: { editor: Editor | null }) => {
 
   return (
     <div className="border border-input rounded-t-md p-2 flex items-center gap-2 flex-wrap">
-      {/* --- NEW: Text Style / Font Size Dropdown --- */}
       <Select value={currentStyle()} onValueChange={handleTextStyleChange}>
         <SelectTrigger className="w-[140px]">
           <SelectValue placeholder="Text Style" />
@@ -74,6 +73,30 @@ const Toolbar = ({ editor }: { editor: Editor | null }) => {
       >
         <Highlighter className="h-4 w-4" />
       </Button>
+      
+      {/* --- NEW LIST BUTTONS --- */}
+      <div className="h-6 border-l mx-2"></div>
+      
+      <Button
+        type="button"
+        onClick={() => editor.chain().focus().toggleBulletList().run()}
+        variant={editor.isActive('bulletList') ? 'secondary' : 'ghost'}
+        size="icon"
+        title="Bullet List"
+      >
+        <List className="h-4 w-4" />
+      </Button>
+      <Button
+        type="button"
+        onClick={() => editor.chain().focus().toggleOrderedList().run()}
+        variant={editor.isActive('orderedList') ? 'secondary' : 'ghost'}
+        size="icon"
+        title="Numbered List"
+      >
+        <ListOrdered className="h-4 w-4" />
+      </Button>
+      {/* --- END OF NEW LIST BUTTONS --- */}
+
     </div>
   );
 };

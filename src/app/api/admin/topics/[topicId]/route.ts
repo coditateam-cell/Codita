@@ -1,11 +1,17 @@
-// src/app/api/admin/topics/[topicId]/route.ts
+// src/app/api/admin/topics/[topicId]/route.ts (Corrected)
 import { createServer } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
+// Define the type for the params promise
+type RouteParams = { params: Promise<{ topicId: string }> };
+
 export async function POST(
   request: Request,
-  { params }: { params: { topicId: string } }
+  { params }: RouteParams
 ) {
+  // Await the params to safely get the topicId
+  const { topicId } = await params;
+  
   const supabase = await createServer();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -15,12 +21,11 @@ export async function POST(
     return new Response('Unauthorized', { status: 401 });
   }
 
-  const { title, category, order_number } = await request.json();
-  const { topicId } = params;
+  const { title, category, order_number, has_assignment, has_test } = await request.json();
 
   const { error } = await supabase
     .from('topics')
-    .update({ title, category, order_number })
+    .update({ title, category, order_number, has_assignment, has_test })
     .eq('id', topicId);
 
   if (error) {

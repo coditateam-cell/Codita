@@ -1,24 +1,92 @@
-// src/components/admin/EditTopicForm.tsx (Full and Uncollapsed Code)
+// src/components/admin/EditTopicForm.tsx (Updated with Image Upload)
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react'; // Import useRef
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ContentBlockRenderer from '@/components/learn/ContentBlockRenderer';
 import { toast } from 'sonner';
-import { ArrowLeft, Eye, PlusCircle, Save, Trash2, Loader2, Table } from 'lucide-react';
+import { ArrowLeft, Eye, PlusCircle, Save, Trash2, Loader2, Table, Upload, Image as ImageIcon } from 'lucide-react'; // Import ImageIcon
 import CodeEditor from '@/components/learn/CodeEditor';
 import RichTextEditor from './RichTextEditor';
 
-type Topic = { id: string; title: string; category: string; order_number: number; };
-type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table'; block_data: any; order_number: number; learning_style: string; };
+// --- Markdown Importer (no changes) ---
+function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: { topicId: string; learningStyle: string; onImport: (newBlocks: any[]) => void; startingOrder: number; }) {
+    // ... code for this component remains the same
+    const [markdown, setMarkdown] = useState('');
+    const [isImporting, setIsImporting] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);
+
+    const handleImport = async () => {
+        if (!markdown.trim()) {
+            toast.error("Please paste some Markdown content to import.");
+            return;
+        }
+        setIsImporting(true);
+        try {
+            const response = await fetch('/api/admin/import-markdown', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topicId, markdown, learningStyle, startingOrder }),
+            });
+            const newBlocks = await response.json();
+            if (!response.ok) throw new Error(newBlocks.error || "Failed to import.");
+            
+            toast.success(`Successfully imported ${newBlocks.length} new content blocks!`);
+            onImport(newBlocks);
+            setMarkdown('');
+            setIsOpen(false);
+        } catch (error: any) {
+            toast.error(`Import failed: ${error.message}`);
+        } finally {
+            setIsImporting(false);
+        }
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline">
+                    <Upload className="mr-2 h-4 w-4" />
+                    Import from Markdown
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Import Content from Markdown</DialogTitle>
+                    <DialogDescription>
+                        Paste your entire topic content here. We'll automatically convert paragraphs, code blocks, and tables into content blocks.
+                    </DialogDescription>
+                </DialogHeader>
+                <Textarea
+                    placeholder="Paste your Markdown here..."
+                    className="min-h-[400px] font-mono text-sm"
+                    value={markdown}
+                    onChange={(e) => setMarkdown(e.target.value)}
+                />
+                <DialogFooter>
+                    <Button onClick={handleImport} disabled={isImporting}>
+                        {isImporting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Import Content
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+
+// --- Main EditTopicForm Component ---
+type Topic = { id: string; title: string; category: string; order_number: number; has_assignment: boolean; has_test: boolean; };
+type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image'; block_data: any; order_number: number; learning_style: string; };
 
 interface EditTopicFormProps {
   topic: Topic;
@@ -27,8 +95,6 @@ interface EditTopicFormProps {
 
 const learningStyles = [
   { id: 'step-by-step', title: 'Step-by-Step' },
-  { id: 'quite-detailed', title: 'Quite Detailed' },
-  { id: 'visual', title: 'Visual' },
   { id: 'in-depth', title: 'In-Depth' },
   { id: 'concise', title: 'Concise' },
   { id: 'hands-on', title: 'Hands-On' },
@@ -43,7 +109,10 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [editingBlock, setEditingBlock] = useState<ContentBlock | null>(null);
     const [currentBlockContent, setCurrentBlockContent] = useState('');
+    const fileInputRef = useRef<HTMLInputElement>(null); // Ref for file input
+    const [isUploading, setIsUploading] = useState(false); // State for upload loading
 
+    // ... All existing hooks and handlers remain the same ...
     useEffect(() => {
         setContentBlocks(initialContentBlocks);
     }, [initialContentBlocks]);
@@ -71,43 +140,62 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
         }
     };
 
-    const handleAddBlock = async (type: 'text' | 'code' | 'table') => {
+    // --- UPDATED handleAddBlock to include 'image' ---
+    const handleAddBlock = async (type: 'text' | 'code' | 'table' | 'image', data?: any) => {
         const blocksForCurrentStyle = contentBlocks.filter(b => b.learning_style === activeTab);
         const newOrderNumber = blocksForCurrentStyle.length > 0 ? Math.max(...blocksForCurrentStyle.map(b => b.order_number)) + 1 : 1;
         
         let defaultData;
-        if (type === 'text') {
-            defaultData = { content: '<p>New text block...</p>' };
-        } else if (type === 'code') {
-            defaultData = { language: 'python', code: '# New code block...' };
-        } else {
-            defaultData = { headers: ["Header 1", "Header 2"], rows: [["Data A1", "Data A2"], ["Data B1", "Data B2"]] };
-        }
+        if (type === 'text') defaultData = { content: '<p>New text block...</p>' };
+        else if (type === 'code') defaultData = { language: 'python', code: '# New code block...' };
+        else if (type === 'table') defaultData = { headers: ["Header 1", "Header 2"], rows: [["Data A1", "Data A2"], ["Data B1", "Data B2"]] };
+        else if (type === 'image') defaultData = data;
 
         try {
             const response = await fetch('/api/admin/content-blocks', {
                 method: 'POST',
-                body: JSON.stringify({
-                    topic_id: topic.id,
-                    block_type: type,
-                    block_data: defaultData,
-                    order_number: newOrderNumber,
-                    learning_style: activeTab,
-                }),
+                body: JSON.stringify({ topic_id: topic.id, block_type: type, block_data: defaultData, order_number: newOrderNumber, learning_style: activeTab }),
                 headers: { 'Content-Type': 'application/json' },
             });
-             const responseBody = await response.json();
-            if (!response.ok) {
-                throw new Error(responseBody.error || 'An unknown error occurred on the server.');
-            }
-            setContentBlocks(prev => [...prev, responseBody]);
+            const newBlock = await response.json();
+            if (!response.ok) throw new Error(newBlock.error || 'Failed to add block');
+            setContentBlocks(prev => [...prev, newBlock]);
             toast.success(`New ${type} block added!`);
         } catch (error: any) {
             toast.error(`Error adding block: ${error.message}`);
         }
     };
     
-    const openEditDialog = (block: ContentBlock) => {
+    // --- NEW: Handler for Image Upload ---
+    const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        setIsUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const response = await fetch('/api/admin/upload', {
+                method: 'POST',
+                body: formData,
+            });
+
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Upload failed");
+
+            await handleAddBlock('image', { src: result.publicUrl, alt: file.name });
+            
+        } catch (error: any) {
+            toast.error(`Image upload failed: ${error.message}`);
+        } finally {
+            setIsUploading(false);
+            // Reset file input
+            if (fileInputRef.current) fileInputRef.current.value = "";
+        }
+    };
+    // ... all other handlers (openEditDialog, etc.) remain the same
+     const openEditDialog = (block: ContentBlock) => {
         setEditingBlock(block);
         let content;
         if (block.block_type === 'text') {
@@ -172,11 +260,11 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             setIsSaving(false);
         }
     };
-
     const blocksForPreview = contentBlocks.filter(b => b.learning_style === activeTab);
 
     return (
-        <div>
+        <div className="space-y-8">
+            {/* Header and other cards remain the same... */}
             <Link href="/admin" className="flex items-center text-sm text-muted-foreground hover:text-foreground mb-4">
                 <ArrowLeft className="h-4 w-4 mr-1" />
                 Back to Dashboard
@@ -207,26 +295,37 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                 </div>
             </div>
             
-            <Card className="mb-8">
-                <CardHeader><CardTitle>Topic Details</CardTitle></CardHeader>
-                <CardContent className="grid md:grid-cols-3 gap-4">
-                    <div><Label htmlFor="title">Title</Label><Input id="title" value={topicDetails.title} onChange={handleTopicChange} /></div>
-                    <div><Label htmlFor="category">Category</Label><Input id="category" value={topicDetails.category} onChange={handleTopicChange} /></div>
-                    <div><Label htmlFor="order_number">Order Number</Label><Input id="order_number" type="number" value={topicDetails.order_number} onChange={handleTopicChange} /></div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle>Content Blocks</CardTitle>
-                    <CardDescription>Click any block to edit its content.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                        <TabsList className="grid w-full grid-cols-6">
-                            {learningStyles.map(ls => (<TabsTrigger key={ls.id} value={ls.id}>{ls.title}</TabsTrigger>))}
-                        </TabsList>
-                        {learningStyles.map(ls => (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-2 space-y-8">
+                    {/* Topic Details Card... */}
+                    <Card>
+                        <CardHeader><CardTitle>Topic Details</CardTitle></CardHeader>
+                        <CardContent className="grid md:grid-cols-3 gap-4">
+                             <div>
+                        <Label htmlFor="title">Title</Label>
+                        <Input id="title" value={topicDetails.title} onChange={handleTopicChange} />
+                    </div>
+                    <div>
+                        <Label htmlFor="category">Category</Label>
+                        <Input id="category" value={topicDetails.category} onChange={handleTopicChange} />
+                    </div>
+                    <div>
+                        <Label htmlFor="order_number">Order Number</Label>
+                        <Input id="order_number" type="number" value={topicDetails.order_number} onChange={handleTopicChange} />
+                    </div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Content Blocks</CardTitle>
+                            <CardDescription>Click a block to edit, or import content from Markdown.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                                <TabsList className="grid w-full grid-cols-6">
+                                    {learningStyles.map(ls => (<TabsTrigger key={ls.id} value={ls.id}>{ls.title}</TabsTrigger>))}
+                                </TabsList>
+                                 {learningStyles.map(ls => (
                             <TabsContent key={ls.id} value={ls.id} className="mt-4">
                                 <div className="space-y-4">
                                     {contentBlocks.filter(b => b.learning_style === ls.id).sort((a,b) => a.order_number - b.order_number).map((block, index) => (
@@ -235,7 +334,9 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                                             <div className="mt-2 p-2 border-l-4 pointer-events-none">
                                                 {block.block_type === 'text' && <div className="text-sm line-clamp-2" dangerouslySetInnerHTML={{ __html: block.block_data.content }} />}
                                                 {block.block_type === 'code' && <pre className="text-sm bg-muted p-2 rounded-md truncate"><code>{block.block_data.code}</code></pre>}
-                                                {block.block_type === 'table' && <p className="text-sm text-muted-foreground italic">Table with {block.block_data.headers.length} columns and {block.block_data.rows.length} rows.</p>}
+                                                {block.block_type === 'table' && <p className="text-sm text-muted-foreground italic">Table with {block.block_data?.headers?.length || 0} columns and {block.block_data?.rows?.length || 0} rows.</p>}
+                                                {block.block_type === 'image' && <img src={block.block_data.src} alt={block.block_data.alt} className="max-h-16 rounded-md" />}
+
                                             </div>
                                         </div>
                                     ))}
@@ -243,16 +344,66 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                                 </div>
                             </TabsContent>
                         ))}
-                    </Tabs>
-                    <div className="mt-6 flex gap-4 border-t pt-6">
-                        <Button variant="secondary" onClick={() => handleAddBlock('text')}><PlusCircle className="mr-2 h-4 w-4" />Add Text Block</Button>
-                        <Button variant="secondary" onClick={() => handleAddBlock('code')}><PlusCircle className="mr-2 h-4 w-4" />Add Code Block</Button>
-                        <Button variant="secondary" onClick={() => handleAddBlock('table')}><Table className="mr-2 h-4 w-4" />Add Table Block</Button>
-                    </div>
-                </CardContent>
-            </Card>
+                            </Tabs>
+                            <div className="mt-6 flex flex-wrap gap-4 border-t pt-6">
+                                <Button variant="secondary" onClick={() => handleAddBlock('text')}><PlusCircle className="mr-2 h-4 w-4" />Add Text</Button>
+                                <Button variant="secondary" onClick={() => handleAddBlock('code')}><PlusCircle className="mr-2 h-4 w-4" />Add Code</Button>
+                                <Button variant="secondary" onClick={() => handleAddBlock('table')}><Table className="mr-2 h-4 w-4" />Add Table</Button>
+                                
+                                {/* --- NEW IMAGE UPLOAD BUTTON --- */}
+                                <Button variant="secondary" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ImageIcon className="mr-2 h-4 w-4" />}
+                                    Add Image
+                                </Button>
+                                <input type="file" ref={fileInputRef} onChange={handleImageUpload} className="hidden" accept="image/*" />
+                                
+                                <div className="flex-grow"></div>
+                                <MarkdownImporter
+                                    topicId={topic.id}
+                                    learningStyle={activeTab}
+                                    onImport={(newBlocks) => setContentBlocks(prev => [...prev, ...newBlocks])}
+                                    startingOrder={contentBlocks.filter(b => b.learning_style === activeTab).length}
+                                />
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+                
+                {/* Topic Settings Card... */}
+                <div className="lg:col-span-1">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Topic Settings</CardTitle>
+                            <CardDescription>Configure assessments for this topic.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            <div className="flex items-center space-x-3">
+                                <Checkbox
+                                    id="has_assignment"
+                                    checked={topicDetails.has_assignment}
+                                    onCheckedChange={(checked) => setTopicDetails(prev => ({ ...prev, has_assignment: !!checked }))}
+                                />
+                                <Label htmlFor="has_assignment" className="cursor-pointer">
+                                    Enable Assignment
+                                </Label>
+                            </div>
+                            <div className="flex items-center space-x-3">
+                                <Checkbox
+                                    id="has_test"
+                                    checked={topicDetails.has_test}
+                                    onCheckedChange={(checked) => setTopicDetails(prev => ({ ...prev, has_test: !!checked }))}
+                                />
+                                <Label htmlFor="has_test" className="cursor-pointer">
+                                    Enable Mastery Tests
+                                </Label>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
 
-            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+            {/* Edit Block Dialog... */}
+             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                 <DialogContent className="max-w-3xl">
                     <DialogHeader><DialogTitle>Edit Content Block</DialogTitle></DialogHeader>
                     <div className="py-4">

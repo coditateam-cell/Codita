@@ -1,44 +1,103 @@
-// src/components/learn/ContentBlockRenderer.tsx (Updated)
+// src/components/learn/ContentBlockRenderer.tsx (Updated with Image support)
 'use client';
 
+import { useState } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { materialDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import CodeEditor from './CodeEditor';
+import { Play, Loader2 } from 'lucide-react';
 
-// Define the types for our block data
 type ContentBlock = {
   id: string;
-  block_type: 'text' | 'code' | 'table';
+  block_type: 'text' | 'code' | 'table' | 'image'; // Add 'image'
   block_data: any;
 };
+
+// ... InteractiveCodeBlock component remains the same
+function InteractiveCodeBlock({ blockData }: { blockData: any }) {
+    const [code, setCode] = useState(blockData.code || '');
+    const [output, setOutput] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const handleRunCode = async () => {
+        setIsLoading(true);
+        setOutput('');
+        try {
+            const response = await fetch('/api/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code, language: 'python' }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error);
+            setOutput(data.output);
+        } catch (error: any) {
+            setOutput(`Error: ${error.message}`);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <div className="space-y-4">
+            <CodeEditor initialCode={code} onChange={(value) => setCode(value || '')} />
+            <Button onClick={handleRunCode} disabled={isLoading}>
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
+                Run Code
+            </Button>
+            {output !== null && (
+                 <div>
+                    <h4 className="font-semibold text-sm">Output:</h4>
+                    <pre className="mt-2 w-full rounded-md bg-gray-900 p-4 text-sm text-white whitespace-pre-wrap">
+                        {output || '(No output)'}
+                    </pre>
+                </div>
+            )}
+        </div>
+    );
+}
+
 
 export default function ContentBlockRenderer({ block }: { block: ContentBlock }) {
   switch (block.block_type) {
     case 'text':
-      // --- CHANGE IS HERE ---
-      case 'text':
-      // This tells React to parse the string as HTML
       return <div dangerouslySetInnerHTML={{ __html: block.block_data.content }} />;
 
     case 'code':
-      // ... (rest of the component is the same)
-      return (
-        <div className="my-6 rounded-3xl overflow-hidden">
-  <div className="rounded-3xl overflow-hidden">
-    <SyntaxHighlighter
-      language={block.block_data.language}
-      style={materialDark}
-      customStyle={{ margin: 0, borderRadius: '0' }} // remove inline radius
-    >
-      {block.block_data.code}
-    </SyntaxHighlighter>
-  </div>
-</div>
+      // ... same as before
+       return (
+        <div className="my-6 rounded-xl border overflow-hidden">
+            <div className="bg-gray-800 p-4 rounded-t-xl">
+                 <SyntaxHighlighter
+                    language={block.block_data.language}
+                    style={materialDark}
+                    customStyle={{ margin: 0, background: 'transparent' }}
+                    codeTagProps={{className: "text-sm"}}
+                >
+                    {block.block_data.code}
+                </SyntaxHighlighter>
+            </div>
+            <div className="p-4 bg-muted/30 rounded-b-xl">
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Button variant="secondary" size="sm">Try It Yourself</Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-4xl">
+                        <DialogHeader>
+                            <DialogTitle>Interactive Code Editor</DialogTitle>
+                        </DialogHeader>
+                        <InteractiveCodeBlock blockData={block.block_data} />
+                    </DialogContent>
+                </Dialog>
+            </div>
+        </div>
       );
-
     case 'table':
-      const { headers, rows } = block.block_data;
+      // ... same as before
+        const { headers, rows } = block.block_data;
       if (!headers || !rows) return null;
-
       return (
         <div className="my-6 rounded-xl border bg-muted/30 p-2 overflow-hidden">
             <div className="overflow-x-auto">
@@ -62,6 +121,22 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
                 </table>
             </div>
         </div>
+      );
+    // --- NEW CASE FOR IMAGES ---
+    case 'image':
+      return (
+        <figure className="my-8">
+          <img 
+            src={block.block_data.src} 
+            alt={block.block_data.alt || 'Content image'} 
+            className="w-full h-auto rounded-lg border"
+          />
+          {block.block_data.alt && (
+            <figcaption className="text-center text-sm text-muted-foreground mt-2">
+                {block.block_data.alt}
+            </figcaption>
+          )}
+        </figure>
       );
 
     default:
