@@ -1,4 +1,4 @@
-// src/components/learn/ContentBlockRenderer.tsx (Updated with Image support)
+// src/components/learn/ContentBlockRenderer.tsx (Updated with Image Styling)
 'use client';
 
 import { useState } from 'react';
@@ -8,14 +8,15 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import CodeEditor from './CodeEditor';
 import { Play, Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils'; // Import cn utility
 
 type ContentBlock = {
   id: string;
-  block_type: 'text' | 'code' | 'table' | 'image'; // Add 'image'
+  block_type: 'text' | 'code' | 'table' | 'image';
   block_data: any;
 };
 
-// ... InteractiveCodeBlock component remains the same
+// --- (InteractiveCodeBlock component remains unchanged) ---
 function InteractiveCodeBlock({ blockData }: { blockData: any }) {
     const [code, setCode] = useState(blockData.code || '');
     const [output, setOutput] = useState<string | null>(null);
@@ -66,7 +67,6 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
       return <div dangerouslySetInnerHTML={{ __html: block.block_data.content }} />;
 
     case 'code':
-      // ... same as before
        return (
         <div className="my-6 rounded-xl border overflow-hidden">
             <div className="bg-gray-800 p-4 rounded-t-xl">
@@ -95,7 +95,6 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
         </div>
       );
     case 'table':
-      // ... same as before
         const { headers, rows } = block.block_data;
       if (!headers || !rows) return null;
       return (
@@ -122,20 +121,42 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
             </div>
         </div>
       );
-    // --- NEW CASE FOR IMAGES ---
+    // --- UPDATED CASE FOR IMAGES WITH STYLING ---
     case 'image':
+      const { src, alt, size = 'medium', alignment = 'center' } = block.block_data;
+      
+      const figureClasses = cn(
+        "my-8 flex",
+        {
+            'justify-start': alignment === 'left',
+            'justify-center': alignment === 'center',
+            'justify-end': alignment === 'right',
+        }
+      );
+
+      const imageClasses = cn(
+        "h-auto rounded-lg border",
+        {
+            'max-w-xs': size === 'small',
+            'max-w-md': size === 'medium',
+            'w-full': size === 'full'
+        }
+      );
+
       return (
-        <figure className="my-8">
-          <img 
-            src={block.block_data.src} 
-            alt={block.block_data.alt || 'Content image'} 
-            className="w-full h-auto rounded-lg border"
-          />
-          {block.block_data.alt && (
-            <figcaption className="text-center text-sm text-muted-foreground mt-2">
-                {block.block_data.alt}
-            </figcaption>
-          )}
+        <figure className={figureClasses}>
+          <div>
+            <img 
+              src={src} 
+              alt={alt || 'Content image'} 
+              className={imageClasses}
+            />
+            {alt && (
+              <figcaption className="text-center text-sm text-muted-foreground mt-2">
+                  {alt}
+              </figcaption>
+            )}
+          </div>
         </figure>
       );
 
