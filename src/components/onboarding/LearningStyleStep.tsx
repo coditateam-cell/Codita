@@ -11,16 +11,6 @@ const styleOptions = [
     description: 'Simple, beginner-friendly explanations with lots of examples.',
   },
   {
-    id: 'quite-detailed',
-    title: 'Quite Detailed',
-    description: 'More than the basics, with extra examples and clear explanations.',
-  },
-  {
-    id: 'visual',
-    title: 'Visual & Interactive',
-    description: 'Diagrams, flowcharts, and interactive code snippets.',
-  },
-  {
     id: 'in-depth',
     title: 'In-Depth & Detailed',
     description: 'For mastering concepts. Explores edge cases and best practices.',
