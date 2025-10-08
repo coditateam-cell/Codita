@@ -1,4 +1,4 @@
-// src/components/admin/EditTopicForm.tsx (Updated with Image Style Controls)
+// src/components/admin/EditTopicForm.tsx (Updated with Task Block)
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -12,14 +12,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'; // Import Select
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ContentBlockRenderer from '@/components/learn/ContentBlockRenderer';
 import { toast } from 'sonner';
-import { ArrowLeft, Eye, PlusCircle, Save, Trash2, Loader2, Table, Upload, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Eye, PlusCircle, Save, Trash2, Loader2, Table, Upload, Image as ImageIcon, ClipboardCheck } from 'lucide-react'; // Added ClipboardCheck
 import CodeEditor from '@/components/learn/CodeEditor';
 import RichTextEditor from './RichTextEditor';
 
-// --- (MarkdownImporter component remains unchanged) ---
+// --- (MarkdownImporter component can be kept as is) ---
 function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: { topicId: string; learningStyle: string; onImport: (newBlocks: any[]) => void; startingOrder: number; }) {
     const [markdown, setMarkdown] = useState('');
     const [isImporting, setIsImporting] = useState(false);
@@ -83,10 +83,10 @@ function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: {
     );
 }
 
-
 // --- Main EditTopicForm Component ---
 type Topic = { id: string; title: string; category: string; order_number: number; has_assignment: boolean; has_test: boolean; };
-type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image'; block_data: any; order_number: number; learning_style: string; };
+// Add 'task' to the block_type union
+type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image' | 'task'; block_data: any; order_number: number; learning_style: string; };
 
 interface EditTopicFormProps {
   topic: Topic;
@@ -110,8 +110,6 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
     const [editingBlock, setEditingBlock] = useState<ContentBlock | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isUploading, setIsUploading] = useState(false);
-
-    // --- NEW STATE FOR EDITING BLOCK DATA ---
     const [currentBlockData, setCurrentBlockData] = useState<any>({});
 
     useEffect(() => {
@@ -140,7 +138,8 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
         }
     };
 
-    const handleAddBlock = async (type: 'text' | 'code' | 'table' | 'image', data?: any) => {
+    // --- CHANGE 1: ADDED 'task' TO THE FUNCTION ---
+    const handleAddBlock = async (type: ContentBlock['block_type'], data?: any) => {
         const blocksForCurrentStyle = contentBlocks.filter(b => b.learning_style === activeTab);
         const newOrderNumber = blocksForCurrentStyle.length > 0 ? Math.max(...blocksForCurrentStyle.map(b => b.order_number)) + 1 : 1;
         
@@ -149,6 +148,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
         else if (type === 'code') defaultData = { language: 'python', code: '# New code block...' };
         else if (type === 'table') defaultData = { headers: ["Header 1", "Header 2"], rows: [["Data A1", "Data A2"], ["Data B1", "Data B2"]] };
         else if (type === 'image') defaultData = { size: 'medium', alignment: 'center', ...data };
+        else if (type === 'task') defaultData = { question_text: '### New Task Title\n\nDescribe the task here...', code_stub: '# Write your solution here' };
 
         try {
             const response = await fetch('/api/admin/content-blocks', {
@@ -187,7 +187,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
 
     const openEditDialog = (block: ContentBlock) => {
         setEditingBlock(block);
-        setCurrentBlockData(block.block_data); // Use a single state for block data
+        setCurrentBlockData(block.block_data);
         setIsEditDialogOpen(true);
     };
 
@@ -233,7 +233,6 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
 
     return (
         <div className="space-y-8">
-            {/* --- (Header and Topic Details Card are unchanged) --- */}
             <Link href="/admin" className="flex items-center text-sm text-muted-foreground hover:text-foreground mb-4">
                 <ArrowLeft className="h-4 w-4 mr-1" />
                 Back to Dashboard
@@ -289,12 +288,13 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                         </CardHeader>
                         <CardContent>
                             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                                <TabsList className="grid w-full grid-cols-4">
+                                <TabsList className="grid w-full grid-cols-3">
                                     {learningStyles.map(ls => (<TabsTrigger key={ls.id} value={ls.id}>{ls.title}</TabsTrigger>))}
                                 </TabsList>
                                  {learningStyles.map(ls => (
                             <TabsContent key={ls.id} value={ls.id} className="mt-4">
                                 <div className="space-y-4">
+                                    {/* --- CHANGE 2: ADDED 'task' PREVIEW --- */}
                                     {contentBlocks.filter(b => b.learning_style === ls.id).sort((a,b) => a.order_number - b.order_number).map((block, index) => (
                                         <div key={block.id} onClick={() => openEditDialog(block)} className="p-4 border rounded-md bg-background hover:bg-muted/50 cursor-pointer transition-colors">
                                             <p className="font-mono text-xs text-muted-foreground">BLOCK {index + 1}: {block.block_type.toUpperCase()}</p>
@@ -303,6 +303,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                                                 {block.block_type === 'code' && <pre className="text-sm bg-muted p-2 rounded-md truncate"><code>{block.block_data.code}</code></pre>}
                                                 {block.block_type === 'table' && <p className="text-sm text-muted-foreground italic">Table with {block.block_data?.headers?.length || 0} columns and {block.block_data?.rows?.length || 0} rows.</p>}
                                                 {block.block_type === 'image' && <img src={block.block_data.src} alt={block.block_data.alt} className="max-h-16 rounded-md" />}
+                                                {block.block_type === 'task' && <p className="text-sm font-semibold line-clamp-2">{block.block_data.question_text.split('\n')[0].replace(/#/g, '').trim()}</p>}
                                             </div>
                                         </div>
                                     ))}
@@ -311,9 +312,11 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                             </TabsContent>
                         ))}
                             </Tabs>
+                            {/* --- CHANGE 3: ADDED "Add Task" BUTTON --- */}
                             <div className="mt-6 flex flex-wrap gap-4 border-t pt-6">
                                 <Button variant="secondary" onClick={() => handleAddBlock('text')}><PlusCircle className="mr-2 h-4 w-4" />Add Text</Button>
                                 <Button variant="secondary" onClick={() => handleAddBlock('code')}><PlusCircle className="mr-2 h-4 w-4" />Add Code</Button>
+                                <Button variant="secondary" onClick={() => handleAddBlock('task')}><ClipboardCheck className="mr-2 h-4 w-4" />Add Task</Button>
                                 <Button variant="secondary" onClick={() => handleAddBlock('table')}><Table className="mr-2 h-4 w-4" />Add Table</Button>
                                 <Button variant="secondary" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                                     {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ImageIcon className="mr-2 h-4 w-4" />}
@@ -351,11 +354,11 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                 </div>
             </div>
 
-            {/* --- UPDATED EDIT DIALOG --- */}
+            {/* --- CHANGE 4: ADDED EDIT UI FOR 'task' --- */}
             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                 <DialogContent className="max-w-3xl">
                     <DialogHeader><DialogTitle>Edit Content Block</DialogTitle></DialogHeader>
-                    <div className="py-4 space-y-4">
+                    <div className="py-4 space-y-4 max-h-[70vh] overflow-y-auto pr-4">
                         {editingBlock?.block_type === 'text' && <RichTextEditor content={currentBlockData.content} onChange={(val) => setCurrentBlockData({ content: val })} />}
                         {editingBlock?.block_type === 'code' && <CodeEditor initialCode={currentBlockData.code} onChange={(val) => setCurrentBlockData({ ...currentBlockData, code: val || '' })} />}
                         {editingBlock?.block_type === 'table' && <div><Label>Table Data (JSON)</Label><Textarea value={JSON.stringify(currentBlockData, null, 2)} onChange={(e) => setCurrentBlockData(JSON.parse(e.target.value))} className="min-h-[300px] font-mono"/></div>}
@@ -392,6 +395,34 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                                 </div>
                             </div>
                         )}
+                       {editingBlock?.block_type === 'task' && (
+    <div className="space-y-4">
+        <div>
+            <Label htmlFor="taskQuestion">Task Description (supports Markdown)</Label>
+            <Textarea id="taskQuestion" value={currentBlockData.question_text || ''} onChange={(e) => setCurrentBlockData({...currentBlockData, question_text: e.target.value})} className="min-h-[150px] font-mono" />
+        </div>
+        <div>
+            <Label htmlFor="taskStub">Code Stub (Starter Code)</Label>
+            <CodeEditor initialCode={currentBlockData.code_stub || ''} onChange={(val) => setCurrentBlockData({ ...currentBlockData, code_stub: val || '' })} />
+        </div>
+        <div>
+            <Label htmlFor="taskSolution">Solution Code</Label>
+            <CodeEditor initialCode={currentBlockData.solution_code || ''} onChange={(val) => setCurrentBlockData({ ...currentBlockData, solution_code: val || '' })} />
+        </div>
+        <div className="p-4 border rounded-md bg-muted/50 space-y-2">
+            <h4 className="font-semibold">Test Case</h4>
+            <p className="text-xs text-muted-foreground">Define the input for the code and the exact output you expect for it to be considered correct.</p>
+            <div>
+                <Label htmlFor="taskInput">Input (stdin)</Label>
+                <Textarea id="taskInput" placeholder="If your code needs input, provide it here." value={currentBlockData.test_input || ''} onChange={(e) => setCurrentBlockData({...currentBlockData, test_input: e.target.value})} className="font-mono" />
+            </div>
+            <div>
+                <Label htmlFor="taskOutput">Expected Output</Label>
+                <Textarea id="taskOutput" placeholder="The exact string the user's code should print." value={currentBlockData.expected_output || ''} onChange={(e) => setCurrentBlockData({...currentBlockData, expected_output: e.target.value})} className="font-mono" />
+            </div>
+        </div>
+    </div>
+)}
                     </div>
                     <DialogFooter className="justify-between">
                         <Button variant="destructive" onClick={handleDeleteBlock} disabled={isSaving}>{isSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Trash2 className="h-4 w-4" />}</Button>

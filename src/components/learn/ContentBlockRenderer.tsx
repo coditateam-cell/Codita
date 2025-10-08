@@ -1,4 +1,3 @@
-// src/components/learn/ContentBlockRenderer.tsx (Updated with Image Styling)
 'use client';
 
 import { useState } from 'react';
@@ -7,17 +6,19 @@ import { materialDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import CodeEditor from './CodeEditor';
-import { Play, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils'; // Import cn utility
+import TaskSolver from './TaskSolver'; // Import the new component
+import { Play, Loader2, ClipboardCheck } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Card, CardDescription, CardHeader, CardTitle, CardContent } from '../ui/card';
 
 type ContentBlock = {
   id: string;
-  block_type: 'text' | 'code' | 'table' | 'image';
+  block_type: 'text' | 'code' | 'table' | 'image' | 'task';
   block_data: any;
 };
 
-// --- (InteractiveCodeBlock component remains unchanged) ---
 function InteractiveCodeBlock({ blockData }: { blockData: any }) {
+    // ... (This function remains unchanged)
     const [code, setCode] = useState(blockData.code || '');
     const [output, setOutput] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -60,7 +61,6 @@ function InteractiveCodeBlock({ blockData }: { blockData: any }) {
     );
 }
 
-
 export default function ContentBlockRenderer({ block }: { block: ContentBlock }) {
   switch (block.block_type) {
     case 'text':
@@ -70,12 +70,7 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
        return (
         <div className="my-6 rounded-xl border overflow-hidden">
             <div className="bg-gray-800 p-4 rounded-t-xl">
-                 <SyntaxHighlighter
-                    language={block.block_data.language}
-                    style={materialDark}
-                    customStyle={{ margin: 0, background: 'transparent' }}
-                    codeTagProps={{className: "text-sm"}}
-                >
+                 <SyntaxHighlighter language={block.block_data.language} style={materialDark} customStyle={{ margin: 0, background: 'transparent' }} codeTagProps={{className: "text-sm"}}>
                     {block.block_data.code}
                 </SyntaxHighlighter>
             </div>
@@ -103,17 +98,13 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
                 <table className="w-full text-sm">
                     <thead>
                         <tr className="border-b">
-                            {headers.map((header: string, index: number) => (
-                                <th key={index} className="p-3 text-left font-semibold">{header}</th>
-                            ))}
+                            {headers.map((header: string, index: number) => ( <th key={index} className="p-3 text-left font-semibold">{header}</th> ))}
                         </tr>
                     </thead>
                     <tbody>
                         {rows.map((row: string[], rowIndex: number) => (
                             <tr key={rowIndex} className="border-b last:border-none">
-                                {row.map((cell: string, cellIndex: number) => (
-                                    <td key={cellIndex} className="p-3">{cell}</td>
-                                ))}
+                                {row.map((cell: string, cellIndex: number) => ( <td key={cellIndex} className="p-3">{cell}</td> ))}
                             </tr>
                         ))}
                     </tbody>
@@ -121,44 +112,50 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
             </div>
         </div>
       );
-    // --- UPDATED CASE FOR IMAGES WITH STYLING ---
     case 'image':
       const { src, alt, size = 'medium', alignment = 'center' } = block.block_data;
-      
-      const figureClasses = cn(
-        "my-8 flex",
-        {
-            'justify-start': alignment === 'left',
-            'justify-center': alignment === 'center',
-            'justify-end': alignment === 'right',
-        }
-      );
-
-      const imageClasses = cn(
-        "h-auto rounded-lg border",
-        {
-            'max-w-xs': size === 'small',
-            'max-w-md': size === 'medium',
-            'w-full': size === 'full'
-        }
-      );
-
+      const figureClasses = cn( "my-8 flex", { 'justify-start': alignment === 'left', 'justify-center': alignment === 'center', 'justify-end': alignment === 'right', });
+      const imageClasses = cn( "h-auto rounded-lg border", { 'max-w-xs': size === 'small', 'max-w-md': size === 'medium', 'w-full': size === 'full' });
       return (
         <figure className={figureClasses}>
           <div>
-            <img 
-              src={src} 
-              alt={alt || 'Content image'} 
-              className={imageClasses}
-            />
-            {alt && (
-              <figcaption className="text-center text-sm text-muted-foreground mt-2">
-                  {alt}
-              </figcaption>
-            )}
+            <img  src={src}  alt={alt || 'Content image'}  className={imageClasses} />
+            {alt && ( <figcaption className="text-center text-sm text-muted-foreground mt-2"> {alt} </figcaption> )}
           </div>
         </figure>
       );
+    
+    // Renders the "Task" block
+    case 'task':
+    const taskTitle = block.block_data.question_text.split('\n')[0].replace(/#/g, '').trim();
+    return (
+        <div className="my-8">
+            <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-900/30">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-blue-900 dark:text-blue-300">
+                        <ClipboardCheck />
+                        Hands-On Task
+                    </CardTitle>
+                    <CardDescription>{taskTitle}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button variant="secondary">Solve Task</Button>
+                        </DialogTrigger>
+                        {/* --- CHANGES ARE HERE --- */}
+                        <DialogContent className="w-[90vw] h-[90vh] p-0 flex flex-col">
+                            <DialogHeader className="p-4 border-b bg-muted/40 shrink-0">
+                                <DialogTitle>{taskTitle || "Coding Task"}</DialogTitle>
+                            </DialogHeader>
+                            <TaskSolver blockData={block.block_data} />
+                        </DialogContent>
+                        {/* --- END OF CHANGES --- */}
+                    </Dialog>
+                </CardContent>
+            </Card>
+        </div>
+    );
 
     default:
       return null;

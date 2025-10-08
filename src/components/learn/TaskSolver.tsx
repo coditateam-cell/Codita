@@ -1,0 +1,249 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { remark } from 'remark';
+import remarkHtml from 'remark-html';
+import CodeEditor from './CodeEditor';
+import { Button } from '@/components/ui/button';
+import { Loader2, Play, Rocket, CheckCircle2, XCircle } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from '@/lib/utils';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { materialDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from "@/components/ui/alert-dialog";
+
+interface TaskSolverProps {
+  blockData: {
+    question_text: string;
+    code_stub?: string;
+    solution_code?: string;
+    test_input?: string;
+    expected_output?: string;
+  };
+}
+
+function MarkdownRenderer({ content }: { content: string }) {
+  const [html, setHtml] = useState('');
+  useEffect(() => {
+    const processMarkdown = async () => {
+      const result = await remark()
+      .use(remarkHtml).process(content);
+      setHtml(String(result));
+    };
+    processMarkdown().catch(console.error);
+  }, [content]);
+  return (
+  <div
+    className="prose prose-sm dark:prose-invert max-w-none p-4 whitespace-pre-wrap break-words"
+    style={{
+      whiteSpace: 'pre-wrap',
+      wordBreak: 'break-word',
+      fontFamily: 'monospace',
+    }}
+    dangerouslySetInnerHTML={{ __html: html }}
+  />
+);
+}
+
+export default function TaskSolver({ blockData }: TaskSolverProps) {
+  const [code, setCode] = useState(blockData.code_stub || '');
+  const [output, setOutput] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [submissionStatus, setSubmissionStatus] = useState<'unchecked' | 'correct' | 'incorrect'>('unchecked');
+  const [activeTab, setActiveTab] = useState('description');
+  const [showSolutionDialog, setShowSolutionDialog] = useState(false);
+
+  const executeCode = async (input: string) => {
+    setIsLoading(true);
+    setOutput('');
+    setSubmissionStatus('unchecked');
+    try {
+      const response = await fetch('/api/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, language: 'python', stdin: input }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      setOutput(data.output);
+      return data.output;
+    } catch (error: any) {
+      let errorMessage = `Error: ${error.message}.`;
+      if (error.message.toLowerCase().includes('failed to fetch')) {
+        errorMessage += '\n\nThis might be a network issue or a browser extension (like an ad blocker) blocking the request. Please check your network and try disabling extensions for this site.';
+      }
+      setOutput(errorMessage);
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRun = () => { executeCode(blockData.test_input || ""); };
+
+  const handleSubmit = async () => {
+    const result = await executeCode(blockData.test_input || "");
+    if (result !== null) {
+      const formattedResult = result.trim();
+      const formattedExpected = (blockData.expected_output || "").trim();
+      if (formattedResult === formattedExpected) { setSubmissionStatus('correct'); } else { setSubmissionStatus('incorrect'); }
+    }
+  };
+
+  // Custom tab change logic to intercept "solution" tab
+  const handleTabsChange = (tab: string) => {
+    if (tab === 'solution') {
+      setShowSolutionDialog(true);    // opens dialog
+    } else {
+      setActiveTab(tab);              // changes tab normally
+    }
+  };
+
+  const handleShowSolution = () => {
+    setActiveTab('solution');
+    setShowSolutionDialog(false);
+  };
+
+  const handleCancelSolution = () => {
+    setShowSolutionDialog(false);
+  };
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 overflow-hidden">
+        <div className="flex flex-col overflow-y-auto">
+          <Tabs value={activeTab} onValueChange={handleTabsChange} className="flex-1 flex flex-col">
+            <TabsList className="w-full grid grid-cols-2">
+              <TabsTrigger value="description">Description</TabsTrigger>
+              <TabsTrigger value="solution" disabled={!blockData.solution_code}>Solution</TabsTrigger>
+            </TabsList>
+            <TabsContent value="description" className="flex-1 mt-2">
+              <MarkdownRenderer content={blockData.question_text} />
+            </TabsContent>
+            <TabsContent
+  value="solution"
+  className="flex-1 mt-2 bg-gray-900 rounded-md"
+  style={{
+    height: '100%',
+    minHeight: 0,
+    margin: 0,
+    border: 'none',
+    overflow: 'hidden'
+  }}
+>
+  <SyntaxHighlighter
+    language="python"
+    style={materialDark}
+    customStyle={{
+      margin: 0,
+      border: 'none',
+      height: '100%',
+      minHeight: 0,
+      boxShadow: 'none',
+      background: '#18181b', // matches bg-gray-900
+      color: '#f8fafc',      // near-white for better contrast
+      overflow: 'hidden'
+    }}
+    codeTagProps={{ className: "text-sm" }}
+  >
+    {blockData.solution_code || ''}
+  </SyntaxHighlighter>
+</TabsContent>
+
+          </Tabs>
+          {/* AlertDialog outside Tabs for manual control */}
+          <AlertDialog open={showSolutionDialog} onOpenChange={setShowSolutionDialog}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Are You Sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  True growth comes from the struggle. Giving up now means missing a learning opportunity. Have you given it your 100%?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={handleCancelSolution}>I'll Keep Trying</AlertDialogCancel>
+                <AlertDialogAction onClick={handleShowSolution}>Show Solution</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+
+                <div className="flex flex-col gap-2 h-full">
+          <div className="flex-1 relative">
+            <CodeEditor initialCode={code} onChange={(value) => setCode(value || '')} />
+          </div>
+          <div className="flex flex-col h-[35%] pb-4"> {/* Added padding-bottom to make room for footer */}
+            <Tabs defaultValue="output" className="flex-1 flex flex-col bg-muted/30 rounded-md border">
+              <TabsList className="px-2 pt-2 bg-transparent justify-start">
+                <TabsTrigger value="output">Console</TabsTrigger>
+                <TabsTrigger value="testcases">Testcase</TabsTrigger>
+              </TabsList>
+              <TabsContent value="output" className="flex-1 p-2">
+                {submissionStatus === 'correct' && (
+                  <div className="h-full flex flex-col items-center justify-center gap-2 text-green-500">
+                    <CheckCircle2 className="h-10 w-10" />
+                    <p className="font-bold text-lg">Accepted</p>
+                  </div>
+                )}
+                {submissionStatus === 'incorrect' && (
+                  <div className="h-full flex flex-col items-center justify-center gap-2 text-red-500">
+                    <XCircle className="h-10 w-10" />
+                    <p className="font-bold text-lg">Wrong Answer</p>
+                  </div>
+                )}
+                {submissionStatus === 'unchecked' && (
+                  <pre className={cn(
+                    "w-full h-full rounded-md bg-gray-900 p-4 text-sm text-white whitespace-pre-wrap overflow-auto",
+                    output?.startsWith('Error:') && 'text-red-400'
+                  )}>
+                    {output === null ? 'Your code output will appear here...' : (output || ' ')}
+                  </pre>
+                )}
+              </TabsContent>
+              <TabsContent
+  value="testcases"
+  className="flex-1 p-2 text-sm"
+>
+  <div
+    className="h-full rounded-md bg-gray-900 p-4 text-white space-y-4 overflow-y-auto max-h-[250px] pb-24"
+  >
+
+                  <div>
+                    <p className="font-semibold text-gray-400 mb-1">Input (stdin):</p>
+                    <pre className="whitespace-pre-wrap">{blockData.test_input || '(No input)'}</pre>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-400 mb-1">Expected Output:</p>
+                    <pre className="whitespace-pre-wrap">{blockData.expected_output || '(No expected output)'}</pre>
+                  </div>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+        </div>
+      </div>
+
+      {/* ---- Footer moved slightly below, no border ---- */}
+      <div className="flex justify-end gap-4 p-4 bg-background sticky bottom-0 border-t border-border md:w-1/2 ml-auto rounded-b-md shadow-sm">
+        <Button variant="secondary" onClick={handleRun} disabled={isLoading}>
+          {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
+          Run
+        </Button>
+        <Button onClick={handleSubmit} disabled={isLoading || !blockData.expected_output} className="bg-green-600 hover:bg-green-700">
+          {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Rocket className="mr-2 h-4 w-4" />}
+          Submit
+        </Button>
+      </div>
+    </div>
+
+  );
+}

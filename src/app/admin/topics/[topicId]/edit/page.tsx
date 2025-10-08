@@ -1,14 +1,12 @@
 // src/app/admin/topics/[topicId]/edit/page.tsx (Corrected)
 import { createServer } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
-import EditTopicForm from "@/components/admin/EditTopicForm";
 import { Toaster } from "@/components/ui/sonner";
+import EditTopicFormLoader from "./EditTopicFormLoader"; // Import our new client component
 
 export const dynamic = 'force-dynamic';
 
-// Note: The props for params is now a Promise
 export default async function EditTopicPage({ params }: { params: Promise<{ topicId: string }> }) {
-  // Await the params to get the topicId
   const { topicId } = await params;
   const supabase = await createServer();
 
@@ -31,7 +29,8 @@ export default async function EditTopicPage({ params }: { params: Promise<{ topi
   return (
     <main className="container mx-auto p-6 lg:p-10">
         <Toaster richColors />
-        <EditTopicForm
+        {/* Render the client component loader and pass the data as props */}
+        <EditTopicFormLoader
             topic={topic}
             initialContentBlocks={contentBlocks || []}
         />
