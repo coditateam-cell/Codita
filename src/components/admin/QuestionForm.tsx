@@ -1,4 +1,4 @@
-// src/components/admin/QuestionForm.tsx (Corrected)
+// src/components/admin/QuestionForm.tsx (Updated)
 'use client';
 
 import { useState } from 'react';
@@ -20,6 +20,7 @@ import {
 import { toast } from 'sonner';
 import { Loader2, Save } from 'lucide-react';
 import CodeEditor from '@/components/learn/CodeEditor';
+import { createClient } from '@/lib/supabase/client';
 
 // Define the schema for the question form using Zod
 const questionSchema = z.object({
@@ -36,6 +37,7 @@ const questionSchema = z.object({
   correct_answer: z.string().min(1, 'Correct answer is required'),
   explanation: z.string().optional(),
   code_stub: z.string().optional(),
+  assign_to_test: z.string().optional(),
 });
 
 type QuestionFormData = z.infer<typeof questionSchema>;
@@ -67,6 +69,8 @@ export default function QuestionForm({ topics, initialData }: QuestionFormProps)
     handleSubmit,
     control,
     watch,
+    reset,
+    getValues,
     formState: { errors },
   } = useForm<QuestionFormData>({
     resolver: zodResolver(questionSchema),
@@ -79,6 +83,7 @@ export default function QuestionForm({ topics, initialData }: QuestionFormProps)
       correct_answer: initialData?.correct_answer || '',
       explanation: initialData?.explanation || '',
       code_stub: initialData?.code_stub || '',
+      assign_to_test: 'none',
     },
   });
 
@@ -86,26 +91,82 @@ export default function QuestionForm({ topics, initialData }: QuestionFormProps)
 
   const onSubmit = async (data: QuestionFormData) => {
     setIsSaving(true);
+    const { assign_to_test, ...questionData } = data;
     const apiEndpoint = initialData
       ? `/api/admin/questions/${initialData.id}`
       : '/api/admin/questions';
     const method = initialData ? 'PUT' : 'POST';
 
     try {
+      // Step 1: Create the question
       const response = await fetch(apiEndpoint, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(questionData),
       });
       
-      const result = await response.json();
+      const newQuestion = await response.json();
       if (!response.ok) {
-        throw new Error(result.error || 'Failed to save the question.');
+        throw new Error(newQuestion.error || 'Failed to save the question.');
       }
 
-      toast.success(`Question ${initialData ? 'updated' : 'created'} successfully!`);
-      router.push('/admin/questions');
-      router.refresh();
+      // Step 2: If a test is selected, assign the question to it
+      if (!initialData && assign_to_test && assign_to_test !== 'none') {
+        const supabase = createClient();
+        
+        // Find or create the test
+        let { data: test } = await supabase
+          .from('tests')
+          .select('id')
+          .eq('topic_id', newQuestion.topic_id)
+          .eq('test_type', assign_to_test)
+          .single();
+
+        if (!test) {
+          const topicTitle = topics.find(t => t.id === newQuestion.topic_id)?.title || 'Test';
+          const generatedTitle = `${topicTitle} - ${assign_to_test.charAt(0).toUpperCase() + assign_to_test.slice(1)}`;
+
+          const { data: newTest, error: testError } = await supabase
+            .from('tests')
+            .insert({ 
+              topic_id: newQuestion.topic_id, 
+              test_type: assign_to_test,
+              title: generatedTitle // This is the fix
+            })
+            .select('id')
+            .single();
+          if (testError) throw new Error(`Failed to create the test: ${testError.message}`);
+          test = newTest;
+        }
+        
+        // Assign the question to the test
+        await supabase
+          .from('test_questions')
+          .insert({ test_id: test.id, question_id: newQuestion.id });
+        
+        toast.success(`Question created and added to "${assign_to_test}" test!`);
+      } else {
+        toast.success(`Question ${initialData ? 'updated' : 'created'} successfully!`);
+      }
+
+      // Step 3: Reset or redirect
+      if (initialData) {
+        router.push('/admin/questions');
+        router.refresh();
+      } else {
+        const { topic_id, question_type, difficulty, assign_to_test: currentAssign } = getValues();
+        reset({
+          topic_id,
+          question_type,
+          difficulty,
+          assign_to_test: currentAssign,
+          question_text: '',
+          options: { a: '', b: '', c: '', d: '' },
+          correct_answer: '',
+          explanation: '',
+          code_stub: '',
+        });
+      }
     } catch (error: any) {
       toast.error(`An error occurred: ${error.message}`);
     } finally {
@@ -115,7 +176,7 @@ export default function QuestionForm({ topics, initialData }: QuestionFormProps)
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6 border rounded-lg">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 border rounded-lg">
         {/* Topic Selection */}
         <div className="space-y-2">
           <Label htmlFor="topic_id">Topic *</Label>
@@ -138,6 +199,26 @@ export default function QuestionForm({ topics, initialData }: QuestionFormProps)
             )}
           />
           {errors.topic_id && <p className="text-sm text-red-600">{errors.topic_id.message}</p>}
+        </div>
+
+        {/* Assign to Test */}
+        <div className="space-y-2">
+            <Label htmlFor="assign_to_test">Assign to Test (Optional)</Label>
+            <Controller
+                name="assign_to_test"
+                control={control}
+                render={({ field }) => (
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            <SelectItem value="assignment">Assignment</SelectItem>
+                            <SelectItem value="basic">Basic Test</SelectItem>
+                            <SelectItem value="advanced">Advanced Test</SelectItem>
+                        </SelectContent>
+                    </Select>
+                )}
+            />
         </div>
 
         {/* Question Type */}
@@ -202,7 +283,7 @@ export default function QuestionForm({ topics, initialData }: QuestionFormProps)
                     name="correct_answer"
                     control={control}
                     render={({ field }) => (
-                         <Select onValueChange={field.onChange} defaultValue={field.value}>
+                         <Select onValueChange={field.onChange} value={field.value || ''}>
                             <SelectTrigger className="w-[220px]"><SelectValue placeholder="Select the correct option"/></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="a">Option A</SelectItem>

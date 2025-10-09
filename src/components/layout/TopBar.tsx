@@ -8,7 +8,7 @@ export default function TopBar() {
       <div className="flex items-center gap-6">
         {/* Logo */}
         <div className="text-xl font-bold text-gray-800 dark:text-gray-200">
-          Mentora
+          Codita
         </div>
 
         {/* Progress Bar Placeholder */}

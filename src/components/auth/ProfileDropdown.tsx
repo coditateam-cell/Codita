@@ -147,7 +147,7 @@ export default function ProfileDropdown() {
                         <div>
                             <h3 className="font-semibold">Email Us</h3>
                             <a href="mailto:support@mentora.com" className="text-primary hover:underline">
-                                support@mentora.com
+                                codita.team@gmail.com
                             </a>
                         </div>
                     </div>

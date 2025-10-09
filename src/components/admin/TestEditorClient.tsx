@@ -18,7 +18,7 @@ interface TestEditorClientProps {
     allQuestions: Question[];
 }
 
-const TEST_TYPES = ['assignment', 'basic', 'bronze', 'silver', 'gold'];
+const TEST_TYPES = ['assignment', 'basic', 'advanced', 'silver', 'gold'];
 
 export default function TestEditorClient({ topicId, initialTests, allQuestions }: TestEditorClientProps) {
     const [tests, setTests] = useState<Test[]>(initialTests);

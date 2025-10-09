@@ -1,4 +1,4 @@
-// src/app/admin/questions/[questionId]/edit/page.tsx (Definitive Fix)
+// src/app/admin/questions/[questionId]/edit/page.tsx (Corrected)
 import { createServer } from "@/lib/supabase/server";
 import QuestionForm from "@/components/admin/QuestionForm";
 import Link from "next/link";
@@ -34,8 +34,11 @@ async function fetchQuestionData(questionId: string) {
 // --- The Page Component ---
 export default async function EditQuestionPage({ params }: { params: { questionId: string } }) {
     
-    // Call the dedicated data fetching function
-    const { question, topics } = await fetchQuestionData(params.questionId);
+    // This is the fix: We await the params to get the questionId
+    const { questionId } = await params;
+
+    // Call the dedicated data fetching function with the resolved ID
+    const { question, topics } = await fetchQuestionData(questionId);
 
     // If the question doesn't exist, trigger a 404 page
     if (!question) {

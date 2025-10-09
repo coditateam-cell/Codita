@@ -1,4 +1,4 @@
-// src/components/learn/TopicActions.tsx (Final Version with Test Modal)
+// src/components/learn/TopicActions.tsx (Updated)
 'use client';
 
 import { useState } from 'react';
@@ -9,14 +9,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import TheoryQuestion from './TheoryQuestion';
 import CodingQuestion from './CodingQuestion';
 import { Toaster, toast } from 'sonner';
-import { Loader2, ArrowLeft, ArrowRight, PartyPopper } from 'lucide-react';
+import { Loader2, ArrowLeft, ArrowRight, PartyPopper, RefreshCw } from 'lucide-react';
 
 // Type definitions
 type Question = { id: string; question_type: 'theory' | 'coding'; question_text: string; options: { [key: string]: string }; correct_answer: string; explanation: string; code_stub?: string | null; };
 type TopicProgress = { assignment_completed?: boolean; level?: string | null; };
 
 interface TopicActionsProps {
-  topic: { id: string; title: string; }; // Add this line
+  topic: { id: string; title: string; };
   topicId: string;
   assignmentQuestions: Question[];
   testQuestions: Question[];
@@ -42,6 +42,7 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [testAnswers, setTestAnswers] = useState<{ [key: string]: string }>({});
   const [testScore, setTestScore] = useState(0);
+  const [isGrading, setIsGrading] = useState(false); // Used for grading loading state
   const [isSavingProgress, setIsSavingProgress] = useState(false);
 
   // --- Assignment Handlers ---
@@ -49,7 +50,6 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
     setTheoryAnswers(prev => ({ ...prev, [questionId]: selectedOption }));
     if (isAssignmentSubmitted) setIsAssignmentSubmitted(false);
   };
-  // ... (other assignment handlers remain the same)
   const handleCodingAnswerChange = (questionId: string, code: string) => {
     setCodingAnswers(prev => ({ ...prev, [questionId]: code }));
     if (isAssignmentSubmitted) setIsAssignmentSubmitted(false);
@@ -57,11 +57,22 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
 
   const checkAssignmentAnswers = () => {
     if (Object.keys(theoryAnswers).length < theoryQuestions.length) {
-        toast.error("Please answer all theory questions before submitting.");
+        toast.error("Please scroll down and answer all theory questions before checking.");
+        return;
+    }
+     if (Object.keys(codingAnswers).length < codingQuestions.length) {
+        toast.error("Please attempt all programming questions before checking.");
         return;
     }
     setIsAssignmentSubmitted(true);
-    toast.info("Answers checked! Review your feedback.");
+    toast.info("Answers checked! Review your feedback below.");
+  };
+
+  const handleSolveAgain = () => {
+    setTheoryAnswers({});
+    setCodingAnswers({});
+    setIsAssignmentSubmitted(false);
+    toast.info("Assignment has been reset.");
   };
   
   const handleMarkAssignmentComplete = async () => {
@@ -89,18 +100,40 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
   };
 
   const handleGradeTest = async () => {
+    setIsGrading(true);
     let correctCount = 0;
-    testQuestions.forEach(q => {
-        if (testAnswers[q.id] === q.correct_answer) {
-            correctCount++;
+
+    for (const q of testQuestions) {
+      const userAnswer = testAnswers[q.id];
+      if (!userAnswer) continue;
+
+      if (q.question_type === 'theory') {
+        if (userAnswer === q.correct_answer) {
+          correctCount++;
         }
-    });
+      } else if (q.question_type === 'coding') {
+        try {
+          const response = await fetch('/api/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: userAnswer, language: 'python' }),
+          });
+          const data = await response.json();
+          if (response.ok && data.output?.trim() === q.correct_answer.trim()) {
+            correctCount++;
+          }
+        } catch (error) {
+          console.error(`Error executing code for question ${q.id}:`, error);
+        }
+      }
+    }
+    
     const score = Math.round((correctCount / testQuestions.length) * 100);
     setTestScore(score);
     setTestStage('results');
+    setIsGrading(false);
 
-    // If passed, save progress
-    if (score >= 80) { // Assuming 80% is the passing score
+    if (score >= 80) {
         setIsSavingProgress(true);
         try {
             await fetch('/api/progress', {
@@ -109,7 +142,7 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
                 body: JSON.stringify({ topicId, level: 'completed' }),
             });
             toast.success("Congratulations! Topic marked as complete.");
-            router.refresh(); // Refresh to update topic status icon
+            router.refresh();
         } catch (error) {
             toast.error("Failed to save your mastery level.");
         } finally {
@@ -125,8 +158,10 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
         setTestAnswers({});
         setTestScore(0);
         setTestStage('progress');
-      }, 300); // Delay reset to allow dialog to close smoothly
-  }
+      }, 300);
+  };
+
+  const currentQuestion = testQuestions[currentQuestionIndex];
 
   return (
     <>
@@ -139,11 +174,10 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
           {/* Assignment Dialog */}
           <Dialog open={isAssignmentOpen} onOpenChange={setIsAssignmentOpen}>
             <DialogTrigger asChild>
-                <Button variant="secondary" disabled={topicProgress?.assignment_completed}>
+                <Button variant="secondary">
                     {topicProgress?.assignment_completed ? 'Assignment Done ✓' : '1. Start Assignment'}
                 </Button>
             </DialogTrigger>
-            {/* ... Assignment DialogContent remains the same */}
              <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
               <DialogHeader>
                 <DialogTitle>Assignment</DialogTitle>
@@ -181,7 +215,13 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
                     ))}
                 </TabsContent>
               </Tabs>
-              <DialogFooter className="border-t pt-4">
+              <DialogFooter className="border-t pt-4 justify-between">
+                  {topicProgress?.assignment_completed && (
+                    <Button variant="outline" onClick={handleSolveAgain}>
+                      <RefreshCw className="mr-2 h-4 w-4" />
+                      Solve Again
+                    </Button>
+                  )}
                   {isAssignmentSubmitted ? (
                       <Button onClick={handleMarkAssignmentComplete} disabled={isSubmittingAssignment} className="bg-green-600 hover:bg-green-700">
                           {isSubmittingAssignment && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -220,13 +260,25 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
                             </DialogDescription>
                         </DialogHeader>
                         <div className="py-4">
-                            <TheoryQuestion
-                                question={testQuestions[currentQuestionIndex]}
-                                userAnswer={testAnswers[testQuestions[currentQuestionIndex].id] || null}
-                                onAnswerChange={handleTestAnswerChange}
-                                isSubmitted={false}
-                                isCorrect={null}
-                            />
+                            {currentQuestion?.question_type === 'theory' ? (
+                                <TheoryQuestion
+                                    key={currentQuestion.id}
+                                    question={currentQuestion}
+                                    userAnswer={testAnswers[currentQuestion.id] || null}
+                                    onAnswerChange={handleTestAnswerChange}
+                                    isSubmitted={false}
+                                    isCorrect={null}
+                                />
+                            ) : (
+                                <CodingQuestion
+                                    key={currentQuestion.id}
+                                    question={currentQuestion}
+                                    userCode={testAnswers[currentQuestion.id] || currentQuestion.code_stub || ''}
+                                    onCodeChange={handleTestAnswerChange}
+                                    isSubmitted={false}
+                                    isCorrect={null}
+                                />
+                            )}
                         </div>
                         <DialogFooter className="justify-between">
                             <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)} disabled={currentQuestionIndex === 0}>
@@ -237,7 +289,8 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
                                     Next <ArrowRight className="ml-2 h-4 w-4"/>
                                 </Button>
                             ) : (
-                                <Button onClick={handleGradeTest} className="bg-green-600 hover:bg-green-700">
+                                <Button onClick={handleGradeTest} className="bg-green-600 hover:bg-green-700" disabled={isGrading}>
+                                    {isGrading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                     Finish & Grade Test
                                 </Button>
                             )}

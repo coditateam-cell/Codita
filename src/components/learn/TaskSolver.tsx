@@ -60,12 +60,14 @@ export default function TaskSolver({ blockData }: TaskSolverProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [submissionStatus, setSubmissionStatus] = useState<'unchecked' | 'correct' | 'incorrect'>('unchecked');
   const [activeTab, setActiveTab] = useState('description');
+  const [outputTab, setOutputTab] = useState('output');
   const [showSolutionDialog, setShowSolutionDialog] = useState(false);
 
   const executeCode = async (input: string) => {
     setIsLoading(true);
     setOutput('');
     setSubmissionStatus('unchecked');
+    setOutputTab('output');
     try {
       const response = await fetch('/api/execute', {
         method: 'POST',
@@ -182,7 +184,7 @@ export default function TaskSolver({ blockData }: TaskSolverProps) {
             <CodeEditor initialCode={code} onChange={(value) => setCode(value || '')} />
           </div>
           <div className="flex flex-col h-[35%] pb-4"> {/* Added padding-bottom to make room for footer */}
-            <Tabs defaultValue="output" className="flex-1 flex flex-col bg-muted/30 rounded-md border">
+            <Tabs value={outputTab} onValueChange={setOutputTab} className="flex-1 flex flex-col bg-muted/30 rounded-md border">
               <TabsList className="px-2 pt-2 bg-transparent justify-start">
                 <TabsTrigger value="output">Console</TabsTrigger>
                 <TabsTrigger value="testcases">Testcase</TabsTrigger>

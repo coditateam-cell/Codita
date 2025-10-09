@@ -10,8 +10,8 @@ import { ThemeProvider } from '@/components/providers/ThemeProvider'; // Correct
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Mentora',
-  description: 'Your personalized AI learning platform',
+  title: 'Codita',
+  description: 'Your personalized learninng platform',
 };
 
 export default async function RootLayout({
