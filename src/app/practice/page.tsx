@@ -1,58 +1,53 @@
-// src/app/practice/page.tsx (Corrected and Final Version)
+// src/app/practice/page.tsx (Updated)
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Bookmark, BookmarkCheck } from 'lucide-react';
+import { Loader2, Bookmark, BookmarkCheck, CheckCircle } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { Label } from '@/components/ui/label';
 import PracticeQuestionDialog from '@/components/practice/PracticeQuestionDialog';
 
 // Type definitions
 type Topic = { id: string; title: string; };
-type Question = { 
-    id: string; 
-    question_type: 'theory' | 'coding'; 
-    difficulty: string; 
-    question_text: string; 
-    topic: Topic | null; 
-    options: any; 
-    correct_answer: string; 
-    explanation: string; 
-    code_stub?: string | null; 
-};
+type Question = { id: string; question_type: 'theory' | 'coding'; difficulty: string; question_text: string; topic: Topic | null; options: any; correct_answer: string; explanation: string; code_stub?: string | null; };
+type Attempt = { question_id: string; is_correct: boolean; };
 
 export default function PracticePage() {
   const [allQuestions, setAllQuestions] = useState<Question[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [filteredQuestions, setFilteredQuestions] = useState<Question[]>([]);
   const [savedQuestionIds, setSavedQuestionIds] = useState<Set<string>>(new Set());
+  const [attemptedQuestions, setAttemptedQuestions] = useState<Map<string, boolean>>(new Map());
   const [isLoading, setIsLoading] = useState(true);
   
   const [topicFilter, setTopicFilter] = useState('all');
   const [difficultyFilter, setDifficultyFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
 
-  // State for the dialog
   const [selectedQuestion, setSelectedQuestion] = useState<Question | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
-      const [questionsRes, savedRes, topicsRes] = await Promise.all([
+      const [questionsRes, savedRes, topicsRes, attemptsRes] = await Promise.all([
         fetch('/api/questions'),
-        fetch('/api/save'),
-        fetch('/api/topics')
+        fetch('/api/save?type=questions'),
+        fetch('/api/topics'),
+        fetch('/api/question-attempts')
       ]);
       const questionsData = await questionsRes.json();
       const savedData = await savedRes.json();
       const topicsData = await topicsRes.json();
+      const attemptsData = await attemptsRes.json();
+
       setAllQuestions(questionsData);
       setFilteredQuestions(questionsData);
       setTopics(topicsData);
       setSavedQuestionIds(new Set(savedData.map((q: any) => q.id)));
+      setAttemptedQuestions(new Map(attemptsData.map((a: Attempt) => [a.question_id, a.is_correct])));
       setIsLoading(false);
     };
     fetchData();
@@ -73,24 +68,48 @@ export default function PracticePage() {
   }, [topicFilter, difficultyFilter, typeFilter, allQuestions]);
 
   const handleSaveToggle = async (questionId: string) => {
-    const isSaved = savedQuestionIds.has(questionId);
+    const isCurrentlySaved = savedQuestionIds.has(questionId);
     const originalSavedIds = new Set(savedQuestionIds);
+
+    // Optimistic UI update
     const newSavedIds = new Set(originalSavedIds);
-    if (isSaved) newSavedIds.delete(questionId);
-    else newSavedIds.add(questionId);
+    if (isCurrentlySaved) {
+      newSavedIds.delete(questionId);
+    } else {
+      newSavedIds.add(questionId);
+    }
     setSavedQuestionIds(newSavedIds);
+
     try {
-      await fetch('/api/save', {
-        method: isSaved ? 'DELETE' : 'POST',
+      const response = await fetch('/api/save', {
+        method: isCurrentlySaved ? 'DELETE' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ questionId }),
       });
-      toast.success(isSaved ? 'Question unsaved!' : 'Question saved!');
+      if (!response.ok) throw new Error("API request failed");
+      toast.success(isCurrentlySaved ? 'Question unsaved!' : 'Question saved!');
     } catch (error) {
       toast.error('Something went wrong.');
-      setSavedQuestionIds(originalSavedIds);
+      setSavedQuestionIds(originalSavedIds); // Rollback on error
     }
   };
+
+  const handleAttempt = (questionId: string, isCorrect: boolean) => {
+    setAttemptedQuestions(prev => new Map(prev).set(questionId, isCorrect));
+  };
+
+  const stats = useMemo(() => {
+    const attemptedIds = new Set(attemptedQuestions.keys());
+    const attempted = allQuestions.filter(q => attemptedIds.has(q.id));
+    return {
+        total: attempted.length,
+        theory: attempted.filter(q => q.question_type === 'theory').length,
+        coding: attempted.filter(q => q.question_type === 'coding').length,
+        easy: attempted.filter(q => q.difficulty === 'easy').length,
+        medium: attempted.filter(q => q.difficulty === 'medium').length,
+        hard: attempted.filter(q => q.difficulty === 'hard').length,
+    };
+  }, [attemptedQuestions, allQuestions]);
 
   return (
     <div className="container mx-auto p-6 lg:p-8">
@@ -98,9 +117,21 @@ export default function PracticePage() {
       <Card>
         <CardHeader>
           <CardTitle>Practice Question Bank</CardTitle>
-          <CardDescription>Hone your skills by filtering questions based on your needs.</CardDescription>
+          <CardDescription>Hone your skills by filtering questions and tracking your progress.</CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <StatCard title="Total Attempted" value={stats.total} />
+            <StatCard title="Theory" value={stats.theory} />
+            <StatCard title="Coding" value={stats.coding} />
+            <div className="flex items-center justify-around p-4 border rounded-lg bg-muted/50">
+                <StatPill label="Easy" value={stats.easy} />
+                <StatPill label="Medium" value={stats.medium} />
+                <StatPill label="Hard" value={stats.hard} />
+            </div>
+          </div>
+
+          {/* --- THIS IS THE FIX --- */}
           <div className="flex flex-col md:flex-row gap-4 mb-8 p-4 border rounded-lg">
             <div className="flex-1 space-y-2">
               <Label>Topic</Label>
@@ -121,7 +152,6 @@ export default function PracticePage() {
                   <SelectItem value="easy">Easy</SelectItem>
                   <SelectItem value="medium">Medium</SelectItem>
                   <SelectItem value="hard">Hard</SelectItem>
-                  <SelectItem value="god">God</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -137,6 +167,8 @@ export default function PracticePage() {
               </Select>
             </div>
           </div>
+          {/* --- END OF FIX --- */}
+          
           <div className="space-y-4">
             {isLoading ? (
               <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin"/></div>
@@ -145,8 +177,12 @@ export default function PracticePage() {
             ) : (
               filteredQuestions.map(question => {
                 const isSaved = savedQuestionIds.has(question.id);
+                const attemptStatus = attemptedQuestions.get(question.id);
                 return (
                   <div key={question.id} className="flex items-center gap-4 p-4 border rounded-lg">
+                    {attemptStatus !== undefined && (
+                        <CheckCircle className={`h-5 w-5 flex-shrink-0 ${attemptStatus ? 'text-green-500' : 'text-yellow-500'}`} />
+                    )}
                     <button onClick={() => setSelectedQuestion(question)} className="flex-1 text-left hover:bg-muted/50 p-2 rounded">
                       <p className="font-medium">{question.question_text.substring(0, 100)}...</p>
                       <span className="text-xs text-muted-foreground">{question.topic?.title || 'General'}</span>
@@ -163,12 +199,30 @@ export default function PracticePage() {
         </CardContent>
       </Card>
 
-      {/* This is the ONLY dialog component on the page */}
       <PracticeQuestionDialog
         isOpen={!!selectedQuestion}
         onOpenChange={(isOpen) => !isOpen && setSelectedQuestion(null)}
         question={selectedQuestion}
+        onAttempt={handleAttempt}
       />
     </div>
   );
+}
+
+// Helper components for stats display
+function StatCard({ title, value }: { title: string, value: number }) {
+    return (
+        <div className="p-4 border rounded-lg text-center">
+            <p className="text-sm font-medium text-muted-foreground">{title}</p>
+            <p className="text-3xl font-bold">{value}</p>
+        </div>
+    );
+}
+function StatPill({ label, value }: { label: string, value: number }) {
+    return (
+        <div className="text-center">
+            <p className="text-2xl font-bold">{value}</p>
+            <p className="text-xs text-muted-foreground">{label}</p>
+        </div>
+    );
 }

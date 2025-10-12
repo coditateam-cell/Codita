@@ -1,9 +1,9 @@
-// src/app/(dashboard)/page.tsx (Corrected)
-
+// src/app/(dashboard)/page.tsx (Updated)
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import DashboardClientPage from "@/components/dashboard/DashboardClientPage";
 import OnboardingWizard from '@/components/onboarding/OnboardingWizard';
+import CompleteProfileForm from "@/components/onboarding/CompleteProfileForm"; // Import the new form
 import { Toaster } from "sonner";
 
 export const dynamic = 'force-dynamic';
@@ -18,10 +18,23 @@ export default async function DashboardPage() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('full_name, knowledge_level')
+    .select('full_name, username, knowledge_level') // Add username to the select query
     .eq('id', user.id)
     .single();
 
+  // --- THIS IS THE NEW LOGIC ---
+  // Step 1: Check if the profile is complete (username exists)
+  if (!profile?.username) {
+    return (
+        <>
+            <Toaster richColors />
+            <CompleteProfileForm />
+        </>
+    );
+  }
+  // --- END OF NEW LOGIC ---
+
+  // Step 2: Check if onboarding is complete (knowledge_level exists)
   if (!profile?.knowledge_level) {
     return (
       <>
@@ -30,7 +43,8 @@ export default async function DashboardPage() {
       </>
     );
   }
-
+  
+  // Step 3: Show the dashboard
   const { data: roadmapData, error: roadmapError } = await supabase
     .from('user_roadmap_topics')
     .select('sequence, status, topics(id, title)')
@@ -51,11 +65,9 @@ export default async function DashboardPage() {
   const totalTopics = roadmapData?.length ?? 0;
   const completedTopics = completedTopicsCount ?? 0;
   
-  // --- THIS IS THE CORRECTED LOGIC ---
   const firstUncompleted = roadmapData?.find(item => item.status !== 'completed');
   const lastCompletedSequence = completedTopics;
 
-  // Safely extract the topic object, whether it's an object or an array
   const getTopic = (item: any) => {
     if (!item || !item.topics) return null;
     return Array.isArray(item.topics) ? item.topics[0] : item.topics;
@@ -64,11 +76,10 @@ export default async function DashboardPage() {
   const todaysGoal = getTopic(firstUncompleted);
   const nextTopic = getTopic(roadmapData?.find(item => item.sequence === lastCompletedSequence + 2));
   const lastVisitedTopic = getTopic(roadmapData?.find(item => item.sequence === lastCompletedSequence));
-  // --- END OF CORRECTION ---
 
   return (
     <DashboardClientPage
-      userName={profile.full_name}
+      userName={profile.full_name || profile.username}
       topicsCompleted={completedTopics}
       totalTopics={totalTopics}
       todaysGoal={todaysGoal}

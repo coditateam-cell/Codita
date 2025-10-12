@@ -1,27 +1,44 @@
-// src/components/layout/HorizontalTabs.tsx
+// src/components/layout/HorizontalTabs.tsx (Updated)
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useState, useEffect } from 'react';
 
-const navLinks = [
-  { href: '/', label: 'Dashboard' },
-  { href: '/learn', label: 'Learn' },
-  { href: '/practice', label: 'Practice' },
-  { href: '/saved', label: 'Saved' },
-  { href: '/test', label: 'Test' },
-];
+const defaultLearnHref = '/learn';
 
 export default function HorizontalTabs() {
   const pathname = usePathname();
+  const [learnHref, setLearnHref] = useState(defaultLearnHref);
+
+  useEffect(() => {
+    // If the user is currently on a specific topic page, make the tab link to it
+    if (pathname.startsWith('/learn/')) {
+        setLearnHref(pathname);
+    } else {
+        // Otherwise, try to get the last visited topic from storage
+        const lastVisitedTopicId = localStorage.getItem('lastVisitedTopicId');
+        if (lastVisitedTopicId) {
+            setLearnHref(`/learn/${lastVisitedTopicId}`);
+        } else {
+            setLearnHref(defaultLearnHref);
+        }
+    }
+  }, [pathname]);
+
+  const navLinks = [
+    { href: '/', label: 'Dashboard' },
+    { href: learnHref, label: 'Learn' },
+    { href: '/practice', label: 'Practice' },
+    { href: '/saved', label: 'Saved' },
+    { href: '/test', label: 'Test' },
+  ];
 
   return (
     <div className="w-full border-b bg-white">
       <nav className="flex items-center space-x-1 px-6">
         {navLinks.map((link) => {
-          // Check if the current path starts with the link's href
-          // This handles active state for nested pages like /learn/[topicId]
-          const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href));
+          const isActive = pathname.startsWith(link.href) && (link.href !== '/' || pathname === '/');
 
           return (
             <Link

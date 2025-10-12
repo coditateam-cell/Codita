@@ -12,9 +12,10 @@ type ContentBlock = {
     [key: string]: any; // Allows for other properties
 };
 
+// This type is now more flexible to handle both object and array from Supabase
 type RoadmapItem = {
     sequence: number;
-    topics: { id: string; title: string; }[] | null; // Changed to an array of objects
+    topics: { id: string; title: string; } | { id: string; title: string; }[] | null;
 };
 
 
@@ -27,6 +28,7 @@ async function getTopicPageData(supabase: SupabaseClient, topicId: string, userI
         roadmapRes,
         assignmentQuestionsRes,
         basicTestQuestionsRes,
+        advancedTestQuestionsRes,
         profileRes
     ] = await Promise.all([
         supabase.from('topics').select('id, title, has_assignment, has_test').eq('id', topicId).single(),
@@ -35,6 +37,7 @@ async function getTopicPageData(supabase: SupabaseClient, topicId: string, userI
         supabase.from('user_roadmap_topics').select('sequence, topics(id, title)').eq('user_id', userId).order('sequence'),
         supabase.from('tests').select('test_questions(questions(*))').eq('topic_id', topicId).eq('test_type', 'assignment').single(),
         supabase.from('tests').select('test_questions(questions(*))').eq('topic_id', topicId).eq('test_type', 'basic').single(),
+        supabase.from('tests').select('test_questions(questions(*))').eq('topic_id', topicId).eq('test_type', 'advanced').single(),
         supabase.from('profiles').select('learning_style').eq('id', userId).single()
     ]);
 
@@ -47,13 +50,18 @@ async function getTopicPageData(supabase: SupabaseClient, topicId: string, userI
     
     const assignmentQuestions = assignmentQuestionsRes.data?.test_questions.map((item: any) => item.questions).filter(Boolean) || [];
     const basicTestQuestions = basicTestQuestionsRes.data?.test_questions.map((item: any) => item.questions).filter(Boolean) || [];
+    const advancedTestQuestions = advancedTestQuestionsRes.data?.test_questions.map((item: any) => item.questions).filter(Boolean) || [];
     
-    const roadmap = (roadmapRes.data as { sequence: number; topics: {id: string; title: string}[] | null }[]) || [];
-    const currentTopicIndex = roadmap.findIndex((item: RoadmapItem) => item.topics?.[0]?.id === topicId);
+    // --- THIS IS THE FIX ---
+    // This robust function handles cases where Supabase returns a single object or an array for the 'topics' join.
     const getTopicFromRoadmapItem = (item: RoadmapItem | undefined) => {
-    if (!item || !item.topics || item.topics.length === 0) return null;
-    return item.topics[0]; // Always take the first topic from the array
-};
+        if (!item || !item.topics) return null;
+        return Array.isArray(item.topics) ? item.topics[0] : item.topics;
+    };
+    
+    const roadmap = (roadmapRes.data as RoadmapItem[]) || [];
+    const currentTopicIndex = roadmap.findIndex((item: RoadmapItem) => getTopicFromRoadmapItem(item)?.id === topicId);
+    
     return {
         notFound: false,
         data: {
@@ -61,9 +69,10 @@ async function getTopicPageData(supabase: SupabaseClient, topicId: string, userI
             contentBlocks,
             assignmentQuestions,
             testQuestions: basicTestQuestions,
+            advancedTestQuestions,
             topicProgress: topicProgressRes.data,
             previousTopic: currentTopicIndex > 0 ? getTopicFromRoadmapItem(roadmap[currentTopicIndex - 1]) : null,
-            nextTopic: currentTopicIndex < roadmap.length - 1 ? getTopicFromRoadmapItem(roadmap[currentTopicIndex + 1]) : null
+            nextTopic: currentTopicIndex > -1 && currentTopicIndex < roadmap.length - 1 ? getTopicFromRoadmapItem(roadmap[currentTopicIndex + 1]) : null
         }
     };
 }
@@ -89,6 +98,7 @@ export default async function TopicPage({ params }: { params: Promise<{ topicId:
                 contentBlocks={pageData.contentBlocks}
                 assignmentQuestions={pageData.assignmentQuestions}
                 testQuestions={pageData.testQuestions}
+                advancedTestQuestions={pageData.advancedTestQuestions}
                 topicProgress={pageData.topicProgress}
                 previousTopic={pageData.previousTopic}
                 nextTopic={pageData.nextTopic}

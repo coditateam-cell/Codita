@@ -1,4 +1,4 @@
-// tailwind.config.js (Final Corrected Version)
+// tailwind.config.js (Updated with larger fonts)
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: "class",
@@ -28,15 +28,17 @@ module.exports = {
             '--tw-prose-invert-bullets': theme('colors.gray[400]'),
             '--tw-prose-invert-counters': theme('colors.gray[400]'),
             
-            p: { fontSize: '1.125rem', lineHeight: '1.75', marginTop: '1.25em', marginBottom: '1.25em' },
-            h1: { fontSize: '2.5rem', fontWeight: '800', marginTop: '1em', marginBottom: '0.5em' },
-            h2: { fontSize: '2rem', fontWeight: '700', marginTop: '2em', marginBottom: '1em' },
-            h3: { fontSize: '1.5rem', fontWeight: '600', marginTop: '1.6em', marginBottom: '0.6em' },
+            // --- UPDATED FONT SIZES ---
+            p: { fontSize: '1.125rem', lineHeight: '1.8', marginTop: '1.25em', marginBottom: '1.25em' },
+            h1: { fontSize: '3rem', fontWeight: '900', marginTop: '1em', marginBottom: '0.5em' },
+            h2: { fontSize: '2.25rem', fontWeight: '800', marginTop: '2em', marginBottom: '1em' },
+            h3: { fontSize: '1.75rem', fontWeight: '700', marginTop: '1.6em', marginBottom: '0.6em' },
+            h4: { fontSize: '1.25rem', fontWeight: '600', marginTop: '1.5em', marginBottom: '0.5em' },
+            // --- END OF UPDATES ---
 
-            // --- FINAL, EXPLICIT LIST STYLES ---
             ul: {
               listStyleType: 'disc',
-              paddingLeft: '1.75rem', // Use rem for consistency
+              paddingLeft: '1.75rem',
               marginTop: '1.5em',
               marginBottom: '1.5em',
             },
@@ -57,7 +59,6 @@ module.exports = {
             'ol > li::marker': {
                 color: 'var(--tw-prose-counters)',
             },
-            // --- END OF FIX ---
           },
         },
       }),

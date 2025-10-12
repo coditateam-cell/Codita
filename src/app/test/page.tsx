@@ -111,11 +111,13 @@ export default function TestPage() {
 
   const renderSelectedItemsText = (set: Set<string>, allItems: {id: string, title: string}[], defaultText: string) => {
       if (set.size === 0) return defaultText;
-      if (set.size === allItems.length) return "All Selected";
-      if (set.size <= 2) {
-          return Array.from(set).map(id => allItems.find(t => t.id === id)?.title || id).join(', ');
+      if (set.size === allItems.length) return "All Topics";
+      if (set.size === 1) {
+          const singleId = Array.from(set)[0];
+          const item = allItems.find(t => t.id === singleId);
+          return item ? item.title : defaultText;
       }
-      return `${set.size} items selected`;
+      return `${set.size} topics selected`;
   };
 
   // --- Sub-components for different test states ---
@@ -206,12 +208,12 @@ export default function TestPage() {
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline" className="w-full justify-between">
-                            <span>{renderSelectedItemsText(selectedDifficulties, [{id: 'easy', title: 'Easy'}, {id: 'medium', title: 'Medium'}, {id: 'hard', title: 'Hard'}, {id: 'god', title: 'God'}], "Select difficulties...")}</span>
+                            <span>{renderSelectedItemsText(selectedDifficulties, [{id: 'easy', title: 'Easy'}, {id: 'medium', title: 'Medium'}, {id: 'hard', title: 'Hard'}], "Select difficulties...")}</span>
                             <ChevronDown className="h-4 w-4 opacity-50" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="w-56">
-                       {['easy', 'medium', 'hard', 'god'].map(d => (
+                       {['easy', 'medium', 'hard'].map(d => (
                              <DropdownMenuItem key={d} onSelect={(e) => e.preventDefault()}>
                                 <Checkbox
                                     id={`diff-${d}`}

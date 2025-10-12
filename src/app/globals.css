@@ -4,6 +4,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Removed the custom fontSize block here. 
+    Global font scaling is now handled in @layer base below, 
+    which is a cleaner way to adjust all Tailwind sizes at once. 
+  */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -118,5 +122,11 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  
+  /* THIS IS THE GLOBAL FONT SIZE SCALING FIX */
+  /* Setting 1rem = 17px, which scales all Tailwind text utilities (like text-base, text-lg) globally. */
+  html {
+    font-size: 17px;
   }
 }

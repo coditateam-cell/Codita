@@ -1,4 +1,4 @@
-// src/components/practice/PracticeQuestionDialog.tsx (Fully Corrected)
+// src/components/practice/PracticeQuestionDialog.tsx (Updated)
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -25,15 +25,15 @@ interface PracticeQuestionDialogProps {
     question: Question | null;
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
+    onAttempt: (questionId: string, isCorrect: boolean) => void; // New prop
 }
 
-export default function PracticeQuestionDialog({ question, isOpen, onOpenChange }: PracticeQuestionDialogProps) {
+export default function PracticeQuestionDialog({ question, isOpen, onOpenChange, onAttempt }: PracticeQuestionDialogProps) {
     const [userAnswer, setUserAnswer] = useState<string | null>(null);
     const [isSubmitted, setIsSubmitted] = useState(false);
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
     const [isChecking, setIsChecking] = useState(false);
 
-    // Effect to reset state when the question changes or the dialog opens/closes
     useEffect(() => {
         if (isOpen && question) {
             setUserAnswer(question.question_type === 'coding' ? question.code_stub || '' : null);
@@ -66,17 +66,28 @@ export default function PracticeQuestionDialog({ question, isOpen, onOpenChange 
                 });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error);
-
-                // Trim whitespace from both the API output and the correct answer for a reliable comparison
                 const output = data.output?.trim() || '';
                 result = output === question.correct_answer.trim();
-
             } catch (error: any) {
                 toast.error(`Execution failed: ${error.message}`);
                 setIsChecking(false);
                 return;
             }
         }
+        
+        // --- THIS IS NEW ---
+        // Report the attempt to the parent and the API
+        try {
+            await fetch('/api/question-attempts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ questionId: question.id, isCorrect: result })
+            });
+            onAttempt(question.id, result); // Notify parent component to update UI
+        } catch (error) {
+            console.error("Failed to save attempt:", error);
+        }
+        // --- END OF NEW ---
 
         setIsCorrect(result);
         setIsSubmitted(true);

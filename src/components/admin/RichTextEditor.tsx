@@ -1,4 +1,4 @@
-// src/components/admin/RichTextEditor.tsx (Updated with Lists)
+// src/components/admin/RichTextEditor.tsx (Updated)
 'use client';
 
 import { useEditor, EditorContent, Editor } from '@tiptap/react';
@@ -6,12 +6,12 @@ import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
 import {TextStyle} from '@tiptap/extension-text-style';
 import { Color } from '@tiptap/extension-color';
-import { Bold, Highlighter, List, ListOrdered } from 'lucide-react'; // Import list icons
+import { Bold, Highlighter, List, ListOrdered } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 // Toolbar component for the editor
-const Toolbar = ({ editor }: { editor: Editor | null }) => {
+const Toolbar = ({ editor, variant }: { editor: Editor | null, variant: 'full' | 'simple' }) => {
   if (!editor) return null;
 
   const handleTextStyleChange = (value: string) => {
@@ -33,20 +33,23 @@ const Toolbar = ({ editor }: { editor: Editor | null }) => {
 
   return (
     <div className="border border-input rounded-t-md p-2 flex items-center gap-2 flex-wrap">
-      <Select value={currentStyle()} onValueChange={handleTextStyleChange}>
-        <SelectTrigger className="w-[140px]">
-          <SelectValue placeholder="Text Style" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="paragraph">Paragraph</SelectItem>
-          <SelectItem value="h1">Heading 1</SelectItem>
-          <SelectItem value="h2">Heading 2</SelectItem>
-          <SelectItem value="h3">Heading 3</SelectItem>
-          <SelectItem value="h4">Heading 4</SelectItem>
-        </SelectContent>
-      </Select>
-
-      <div className="h-6 border-l mx-2"></div>
+      {variant === 'full' && (
+        <>
+          <Select value={currentStyle()} onValueChange={handleTextStyleChange}>
+            <SelectTrigger className="w-[140px]">
+              <SelectValue placeholder="Text Style" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="paragraph">Paragraph</SelectItem>
+              <SelectItem value="h1">Heading 1</SelectItem>
+              <SelectItem value="h2">Heading 2</SelectItem>
+              <SelectItem value="h3">Heading 3</SelectItem>
+              <SelectItem value="h4">Heading 4</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="h-6 border-l mx-2"></div>
+        </>
+      )}
 
       <input
         type="color"
@@ -74,29 +77,29 @@ const Toolbar = ({ editor }: { editor: Editor | null }) => {
         <Highlighter className="h-4 w-4" />
       </Button>
       
-      {/* --- NEW LIST BUTTONS --- */}
-      <div className="h-6 border-l mx-2"></div>
-      
-      <Button
-        type="button"
-        onClick={() => editor.chain().focus().toggleBulletList().run()}
-        variant={editor.isActive('bulletList') ? 'secondary' : 'ghost'}
-        size="icon"
-        title="Bullet List"
-      >
-        <List className="h-4 w-4" />
-      </Button>
-      <Button
-        type="button"
-        onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        variant={editor.isActive('orderedList') ? 'secondary' : 'ghost'}
-        size="icon"
-        title="Numbered List"
-      >
-        <ListOrdered className="h-4 w-4" />
-      </Button>
-      {/* --- END OF NEW LIST BUTTONS --- */}
-
+      {variant === 'full' && (
+        <>
+          <div className="h-6 border-l mx-2"></div>
+          <Button
+            type="button"
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+            variant={editor.isActive('bulletList') ? 'secondary' : 'ghost'}
+            size="icon"
+            title="Bullet List"
+          >
+            <List className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+            variant={editor.isActive('orderedList') ? 'secondary' : 'ghost'}
+            size="icon"
+            title="Numbered List"
+          >
+            <ListOrdered className="h-4 w-4" />
+          </Button>
+        </>
+      )}
     </div>
   );
 };
@@ -106,9 +109,10 @@ const Toolbar = ({ editor }: { editor: Editor | null }) => {
 interface RichTextEditorProps {
   content: string;
   onChange: (richText: string) => void;
+  variant?: 'full' | 'simple';
 }
 
-export default function RichTextEditor({ content, onChange }: RichTextEditorProps) {
+export default function RichTextEditor({ content, onChange, variant = 'full' }: RichTextEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure(),
@@ -130,7 +134,7 @@ export default function RichTextEditor({ content, onChange }: RichTextEditorProp
 
   return (
     <div>
-      <Toolbar editor={editor} />
+      <Toolbar editor={editor} variant={variant} />
       <EditorContent editor={editor} />
     </div>
   );

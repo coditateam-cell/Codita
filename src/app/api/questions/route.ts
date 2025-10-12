@@ -1,11 +1,11 @@
-// src/app/api/questions/route.ts
+// src/app/api/questions/route.ts (Corrected)
 import { createServer } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
 export async function GET() {
   const supabase = await createServer();
   
-  // Fetch all questions along with their topic titles
+  // Fetch all questions along with their topic ID and title
   const { data: questions, error } = await supabase
     .from('questions')
     .select(`
@@ -17,7 +17,7 @@ export async function GET() {
       correct_answer,
       explanation,
       code_stub,
-      topic:topics (title)
+      topic:topics (id, title) // <-- THE FIX IS HERE
     `);
 
   if (error) {
