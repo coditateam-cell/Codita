@@ -1,10 +1,12 @@
-// src/app/learn/LearnPageClient.tsx (With Correct Sorting)
+// src/app/learn/LearnPageClient.tsx (Updated)
 'use client';
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import TopicSidebar from '@/components/learn/TopicSidebar';
+import CodeScratchpad from '@/components/learn/CodeScratchpad'; // 1. Import the new component
 import { Loader2 } from 'lucide-react';
+import { usePathname } from 'next/navigation'; // Import usePathname
 
 export type Topic = { id: string; title: string; order_number: number; category: string; };
 export type GroupedTopics = { category: string; topics: Topic[]; order_number: number; };
@@ -18,6 +20,7 @@ export default function LearnPageClient({
   const [groupedTopics, setGroupedTopics] = useState<GroupedTopics[]>([]);
   const [userProgress, setUserProgress] = useState<UserProgress[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const pathname = usePathname(); // 2. Get the current path
 
   useEffect(() => {
     async function fetchData() {
@@ -33,27 +36,21 @@ export default function LearnPageClient({
 
         const roadmapTopics = userRoadmap?.flatMap(item => item.topics).filter(Boolean) as Topic[] ?? [];
 
-        // Group the topics by category
         const groups = roadmapTopics.reduce((acc, topic) => {
           let group = acc.find(g => g.category === topic.category);
           if (group) {
             group.topics.push(topic);
           } else {
-            // When creating a group, store the order_number of its first topic
             acc.push({ category: topic.category, topics: [topic], order_number: topic.order_number });
           }
           return acc;
         }, [] as GroupedTopics[]);
         
-        // --- THIS IS THE FIX ---
-        // 1. Sort the topics within each group by their order_number
         groups.forEach(group => {
           group.topics.sort((a, b) => a.order_number - b.order_number);
         });
 
-        // 2. Sort the main groups themselves based on the order_number we stored
         groups.sort((a, b) => a.order_number - b.order_number);
-        // --- END OF FIX ---
         
         setGroupedTopics(groups);
 
@@ -72,13 +69,18 @@ export default function LearnPageClient({
       </div>
     );
   }
+  
+  // 3. Conditionally check if we are on the learn tab
+  const isLearnTab = pathname.startsWith('/learn');
 
   return (
     <>
       <TopicSidebar groupedTopics={groupedTopics} userProgress={userProgress} />
-      <main className="flex-1 p-6 lg:p-8 bg-white">
+      <main className="flex-1 bg-background relative"> {/* Added relative positioning */}
         {children}
       </main>
+      {/* 4. Only render the scratchpad if we are on the learn tab */}
+      {isLearnTab && <CodeScratchpad />}
     </>
   );
 }

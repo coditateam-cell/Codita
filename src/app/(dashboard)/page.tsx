@@ -1,12 +1,16 @@
-// src/app/(dashboard)/page.tsx (Updated)
+// src/app/(dashboard)/page.tsx (Corrected & Final)
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import DashboardClientPage from "@/components/dashboard/DashboardClientPage";
 import OnboardingWizard from '@/components/onboarding/OnboardingWizard';
-import CompleteProfileForm from "@/components/onboarding/CompleteProfileForm"; // Import the new form
+import CompleteProfileForm from "@/components/onboarding/CompleteProfileForm";
 import { Toaster } from "sonner";
 
 export const dynamic = 'force-dynamic';
+
+// Type definitions remain the same
+type Topic = { id: string; title: string; };
+type RoadmapItem = { sequence: number; status: string; scheduled_for: string; topics: Topic | null; };
 
 export default async function DashboardPage() {
   const supabase = await createServer();
@@ -15,39 +19,30 @@ export default async function DashboardPage() {
   if (!user) {
     return redirect('/login');
   }
+  
+  await supabase.rpc('update_daily_progress_and_streak', { p_user_id: user.id });
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('full_name, username, knowledge_level') // Add username to the select query
+    .select('full_name, username, knowledge_level, current_streak')
     .eq('id', user.id)
     .single();
 
-  // --- THIS IS THE NEW LOGIC ---
-  // Step 1: Check if the profile is complete (username exists)
-  if (!profile?.username) {
-    return (
-        <>
-            <Toaster richColors />
-            <CompleteProfileForm />
-        </>
-    );
+  if (profileError) {
+    console.error("Error fetching profile:", profileError);
+    return <p>Error loading your profile.</p>;
   }
-  // --- END OF NEW LOGIC ---
 
-  // Step 2: Check if onboarding is complete (knowledge_level exists)
+  if (!profile?.username) {
+    return <><Toaster richColors /><CompleteProfileForm /></>;
+  }
   if (!profile?.knowledge_level) {
-    return (
-      <>
-        <Toaster richColors />
-        <OnboardingWizard user={user} />
-      </>
-    );
+    return <><Toaster richColors /><OnboardingWizard user={user} /></>;
   }
   
-  // Step 3: Show the dashboard
-  const { data: roadmapData, error: roadmapError } = await supabase
+  const { data: rawRoadmapData, error: roadmapError } = await supabase
     .from('user_roadmap_topics')
-    .select('sequence, status, topics(id, title)')
+    .select('sequence, status, scheduled_for, topics(id, title)')
     .eq('user_id', user.id)
     .order('sequence', { ascending: true });
 
@@ -61,30 +56,49 @@ export default async function DashboardPage() {
     console.error("Error fetching dashboard data:", roadmapError || completedError);
     return <p>Error loading dashboard.</p>
   }
-  
-  const totalTopics = roadmapData?.length ?? 0;
+
+  // --- THIS IS THE FIX ---
+  // Safely process the raw data from Supabase to match our expected types.
+  const roadmap: RoadmapItem[] = (rawRoadmapData || []).map(item => {
+    const topicData = item.topics;
+    // Handle cases where Supabase returns an object OR an array for the join
+    const topic = Array.isArray(topicData) ? topicData[0] : topicData;
+    return {
+      ...item,
+      topics: topic || null, // Ensure it's either a Topic object or null
+    };
+  });
+  // --- END OF FIX ---
+
+  const totalTopics = roadmap.length;
   const completedTopics = completedTopicsCount ?? 0;
-  
-  const firstUncompleted = roadmapData?.find(item => item.status !== 'completed');
-  const lastCompletedSequence = completedTopics;
 
-  const getTopic = (item: any) => {
-    if (!item || !item.topics) return null;
-    return Array.isArray(item.topics) ? item.topics[0] : item.topics;
-  }
+  const today = new Date().toISOString().split('T')[0];
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayString = yesterday.toISOString().split('T')[0];
 
-  const todaysGoal = getTopic(firstUncompleted);
-  const nextTopic = getTopic(roadmapData?.find(item => item.sequence === lastCompletedSequence + 2));
-  const lastVisitedTopic = getTopic(roadmapData?.find(item => item.sequence === lastCompletedSequence));
+  const todaysTopics = roadmap.filter(item => item.scheduled_for === today).map(item => item.topics).filter(Boolean) as Topic[];
+  const unfinishedYesterdayTopics = roadmap
+      .filter(item => item.scheduled_for === yesterdayString && item.status !== 'completed')
+      .map(item => item.topics)
+      .filter(Boolean) as Topic[];
+      
+  const todaysGoalTopics = [...unfinishedYesterdayTopics, ...todaysTopics];
+
+  const firstUncompleted = roadmap.find(item => item.status !== 'completed');
+  const nextTopic = roadmap.find(item => item.sequence === (firstUncompleted?.sequence || 0) + 1)?.topics || null;
+  const lastVisitedTopicId = firstUncompleted?.topics?.id;
 
   return (
     <DashboardClientPage
       userName={profile.full_name || profile.username}
       topicsCompleted={completedTopics}
       totalTopics={totalTopics}
-      todaysGoal={todaysGoal}
+      todaysGoal={todaysGoalTopics}
+      streak={profile.current_streak ?? 0}
       nextTopic={nextTopic}
-      lastVisitedTopicId={lastVisitedTopic?.id}
+      lastVisitedTopicId={lastVisitedTopicId}
     />
   );
 }

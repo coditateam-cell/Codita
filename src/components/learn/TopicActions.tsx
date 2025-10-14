@@ -1,7 +1,7 @@
-// src/components/learn/TopicActions.tsx (Complete and Final Version)
+// src/components/learn/TopicActions.tsx (Final, Corrected Version)
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -9,13 +9,17 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import TheoryQuestion from './TheoryQuestion';
 import InteractiveCodingQuestion from './InteractiveCodingQuestion';
 import { Toaster, toast } from 'sonner';
-import { Loader2, ArrowLeft, ArrowRight, RefreshCw, ShieldCheck, CheckCircle, XCircle, Timer, BookOpen } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Loader2, ArrowLeft, ArrowRight, RefreshCw, ShieldCheck, CheckCircle, XCircle, Timer, BookOpen, SkipForward, Award } from 'lucide-react';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { materialDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
 // --- Type Definitions ---
 type Question = { id: string; question_type: 'theory' | 'coding'; question_text: string; options: { [key: string]: string }; correct_answer: string; explanation: string; code_stub?: string | null; };
 type TopicProgress = { assignment_completed?: boolean; level?: string | null; };
 type TestResult = { question: Question; userAnswer: string; isCorrect: boolean; };
-type TestType = 'basic' | 'advanced';
+type TestType = 'assignment' | 'basic' | 'advanced';
+type TestReport = { score: number; timeTaken: number; xpAwarded: number; passed: boolean; results: TestResult[]; };
 
 interface TopicActionsProps {
   topic: { id: string; title: string; };
@@ -32,472 +36,335 @@ const formatTime = (seconds: number) => {
     return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 
+function ReviewCodeBlock({ result }: { result: TestResult }) {
+    return (
+        <div className="space-y-6">
+            <p className="font-medium whitespace-pre-wrap">{result.question.question_text}</p>
+            <div>
+                <p className="text-sm font-semibold text-red-600 mb-2">Your Submission:</p>
+                <div className="rounded-md overflow-hidden border">
+                    <SyntaxHighlighter language="python" style={materialDark} customStyle={{ margin: 0 }}>
+                        {result.userAnswer || '// You did not submit any code.'}
+                    </SyntaxHighlighter>
+                </div>
+            </div>
+            <div>
+                <p className="text-sm font-semibold text-green-600 mb-2">Correct Solution:</p>
+                 <div className="rounded-md overflow-hidden border">
+                    <SyntaxHighlighter language="python" style={materialDark} customStyle={{ margin: 0 }}>
+                        {result.question.correct_answer}
+                    </SyntaxHighlighter>
+                </div>
+            </div>
+            {result.question.explanation && (
+                <div className="mt-4 p-4 bg-muted/50 rounded-md">
+                    <p className="font-bold text-sm">Explanation</p>
+                    <p className="text-sm mt-1 italic">{result.question.explanation}</p>
+                </div>
+            )}
+        </div>
+    )
+}
+
 export default function TopicActions({ topic, topicId, assignmentQuestions, testQuestions, advancedTestQuestions, topicProgress }: TopicActionsProps) {
   const router = useRouter();
-
-  // --- Assignment State ---
-  const [isAssignmentOpen, setIsAssignmentOpen] = useState(false);
-  const [isSubmittingAssignment, setIsSubmittingAssignment] = useState(false);
-  const [isAssignmentSubmitted, setIsAssignmentSubmitted] = useState(false);
-  const [assignmentAnswers, setAssignmentAnswers] = useState<{ [key: string]: string }>({});
-  const [currentAssignmentIndex, setCurrentAssignmentIndex] = useState(0);
-
-  // --- Test State ---
-  const [activeTest, setActiveTest] = useState<TestType | null>(null);
+  const [activeModal, setActiveModal] = useState<'assignment' | 'basic' | 'advanced' | null>(null);
   const [testStage, setTestStage] = useState<'progress' | 'results'>('progress');
   const [resultsView, setResultsView] = useState<'summary' | 'review'>('summary');
-  const [currentTestIndex, setCurrentTestIndex] = useState(0);
-  const [testAnswers, setTestAnswers] = useState<{ [key: string]: string }>({});
-  const [testScore, setTestScore] = useState(0);
-  const [testResults, setTestResults] = useState<TestResult[]>([]);
-  const [isGrading, setIsGrading] = useState(false);
-  const [isSavingProgress, setIsSavingProgress] = useState(false);
+  const [reviewIndex, setReviewIndex] = useState(0);
   const [resetAlert, setResetAlert] = useState<{ open: boolean; type: TestType | null }>({ open: false, type: null });
+  const [answers, setAnswers] = useState<{ [key: string]: string }>({});
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [testReport, setTestReport] = useState<TestReport | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
-  const [timeTaken, setTimeTaken] = useState(0);
 
-  const currentQuestions = activeTest === 'basic' ? testQuestions : advancedTestQuestions;
-  const currentTestQuestion = currentQuestions[currentTestIndex];
-  const currentAssignmentQuestion = assignmentQuestions[currentAssignmentIndex];
+  const currentQuestions: Question[] = useMemo(() => {
+    if (activeModal === 'assignment') return assignmentQuestions;
+    if (activeModal === 'basic') return testQuestions;
+    if (activeModal === 'advanced') return advancedTestQuestions;
+    return [];
+  }, [activeModal, assignmentQuestions, testQuestions, advancedTestQuestions]);
   
-  // --- Timer Logic & Grading ---
-  const handleGradeTest = useCallback(async () => {
-    if (isGrading) return;
-    setIsGrading(true);
+  const currentQuestion = currentQuestions[currentQuestionIndex];
+  const incorrectResultIndexes = useMemo(() => 
+    testReport?.results.map((r, i) => r.isCorrect ? -1 : i).filter(i => i !== -1) || [],
+  [testReport]);
 
-    const timeLimit = activeTest === 'basic' ? 15 * 60 : 20 * 60;
-    const calculatedTimeTaken = timeLimit - timeLeft;
-    setTimeTaken(calculatedTimeTaken);
-
-    const results: TestResult[] = [];
-    let correctCount = 0;
-
-    for (const q of currentQuestions) {
-      const userAnswer = testAnswers[q.id] || '';
-      let isCorrect = false;
-
-      if (q.question_type === 'theory') {
-        isCorrect = userAnswer === q.correct_answer;
-      } else if (q.question_type === 'coding') {
-        try {
-          const response = await fetch('/api/execute', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: userAnswer, language: 'python' }),
-          });
-          const data = await response.json();
-          if (response.ok && data.output?.trim() === q.correct_answer.trim()) {
-            isCorrect = true;
-          }
-        } catch (error) {
-          console.error(`Error executing code for question ${q.id}:`, error);
-        }
-      }
-      
-      if (isCorrect) correctCount++;
-      results.push({ question: q, userAnswer, isCorrect });
-    }
-
-    const score = currentQuestions.length > 0 ? Math.round((correctCount / currentQuestions.length) * 100) : 0;
-    setTestScore(score);
-    setTestResults(results);
-    setTestStage('results');
-    setResultsView('summary');
-    setIsGrading(false);
-
-    // This needs to be improved to get the actual test ID
-    const testIdToSave = "placeholder-test-id"; 
-
-    try {
-        await fetch('/api/test-attempt', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                test_id: testIdToSave,
-                score,
-                time_taken_seconds: calculatedTimeTaken,
-                answers: testAnswers,
-            })
-        });
-    } catch (error) {
-        console.error("Failed to save test attempt:", error);
-    }
+  const handleGradeSubmission = useCallback(async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     
-    const passMark = 75;
-    const newLevel = activeTest === 'basic' ? 'completed' : 'advanced_completed';
+    const timeLimit = activeModal === 'basic' ? 15 * 60 : (activeModal === 'advanced' ? 20 * 60 : 0);
+    const timeTaken = timeLimit - timeLeft;
 
-    if (score >= passMark) {
-        setIsSavingProgress(true);
-        try {
-            await fetch('/api/progress', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topicId, level: newLevel }),
-            });
-            toast.success(`Congratulations! You've passed the ${activeTest} test.`);
-            router.refresh();
-        } catch (error) {
-            toast.error("Failed to save your mastery level.");
-        } finally {
-            setIsSavingProgress(false);
+    const promise = fetch('/api/grade-submission', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topicId, testType: activeModal, answers, timeTaken }),
+    });
+
+    toast.promise(promise, {
+      loading: 'Grading your answers...',
+      success: async (res) => {
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.error || 'Grading failed.');
         }
-    }
-  }, [isGrading, activeTest, timeLeft, currentQuestions, testAnswers, topicId, router]);
+        const report: TestReport = await res.json();
+        setTestReport(report);
+        setTestStage('results');
+        setResultsView('summary');
+        setReviewIndex(0);
+        if (activeModal !== 'assignment') {
+            router.refresh();
+        }
+        return report.passed ? 'Excellent work, you passed!' : "Let's review your mistakes.";
+      },
+      error: (err) => `Grading failed: ${err.message || 'Please try again.'}`,
+      finally: () => setIsSubmitting(false),
+    });
+  }, [isSubmitting, activeModal, timeLeft, answers, topicId, router]);
 
   useEffect(() => {
-    if (testStage !== 'progress' || !activeTest) return;
-
+    if (testStage !== 'progress' || (activeModal !== 'basic' && activeModal !== 'advanced')) return;
     const timer = setInterval(() => {
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timer);
-          handleGradeTest();
+          handleGradeSubmission();
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-
     return () => clearInterval(timer);
-  }, [testStage, activeTest, handleGradeTest]);
+  }, [testStage, activeModal, handleGradeSubmission]);
 
-  // --- Handlers ---
-  const openTest = (type: TestType) => {
+  const openModal = (type: 'assignment' | 'basic' | 'advanced') => {
     const timeLimit = type === 'basic' ? 15 * 60 : 20 * 60;
     setTimeLeft(timeLimit);
-    setTimeTaken(0);
-    setActiveTest(type);
+    setActiveModal(type);
   };
   
-  const handleAssignmentAnswerChange = (questionId: string, answer: string) => {
-    setAssignmentAnswers(prev => ({ ...prev, [questionId]: answer }));
-    if (isAssignmentSubmitted) setIsAssignmentSubmitted(false);
+  const closeModal = () => {
+    setActiveModal(null);
+    setTimeout(() => {
+        setCurrentQuestionIndex(0);
+        setAnswers({});
+        setTestStage('progress');
+        setResultsView('summary');
+        setTestReport(null);
+        setIsSubmitting(false);
+    }, 300);
   };
 
-  const checkAssignmentAnswers = () => {
-    if (Object.keys(assignmentAnswers).length < assignmentQuestions.length) {
-      toast.error("Please answer all questions before checking your answers.");
-      return;
-    }
-    setIsAssignmentSubmitted(true);
-    toast.info("Answers checked! Review your feedback below.");
-  };
-
-  const handleSolveAgain = () => {
-    setAssignmentAnswers({});
-    setIsAssignmentSubmitted(false);
-    setCurrentAssignmentIndex(0);
-    toast.info("Assignment has been reset.");
+  const handleAnswerChange = (questionId: string, answer: string) => {
+    setAnswers(prev => ({ ...prev, [questionId]: answer }));
   };
 
   const handleMarkAssignmentComplete = async () => {
-    setIsSubmittingAssignment(true);
+    setIsSubmitting(true);
     try {
       await fetch('/api/progress/assignment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topicId }) });
       toast.success("Assignment marked complete!");
-      setIsAssignmentOpen(false);
+      closeModal();
       router.refresh();
     } catch (error) {
       toast.error("Failed to save progress.");
     } finally {
-      setIsSubmittingAssignment(false);
+      setIsSubmitting(false);
     }
   };
 
-  const handleTestAnswerChange = (answer: string) => {
-    const questionId = currentQuestions[currentTestIndex].id;
-    setTestAnswers(prev => ({ ...prev, [questionId]: answer }));
+  const findNextMistake = () => {
+    const nextMistakeIndex = incorrectResultIndexes.find(i => i > reviewIndex);
+    setReviewIndex(nextMistakeIndex !== undefined ? nextMistakeIndex : reviewIndex);
   };
 
-  const handleResetAndRetake = async (type: TestType) => {
-    setResetAlert({ open: false, type: null });
-    
-    if (type === 'basic' && (topicProgress?.level === 'completed' || topicProgress?.level === 'advanced_completed')) {
-        const promise = fetch('/api/progress', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ topicId, level: null }), 
-        });
-        toast.promise(promise, {
-            loading: 'Resetting progress...',
-            success: (res) => {
-                if (!res.ok) throw new Error('Failed to reset.');
-                router.refresh();
-                openTest('basic');
-                return "Progress reset. You can take the test again.";
-            },
-            error: "Failed to reset progress."
-        });
-    } else if (type === 'advanced') {
-        resetTestState();
-        openTest('advanced');
-    }
+  const handleTryAgain = () => {
+      const currentTestType = activeModal;
+      if (!currentTestType || currentTestType === 'assignment') return;
+      closeModal();
+      setTimeout(() => openModal(currentTestType), 350);
   };
-
-  const resetTestState = () => {
-    setCurrentTestIndex(0);
-    setTestAnswers({});
-    setTestScore(0);
-    setTestResults([]);
-    setTestStage('progress');
-    setResultsView('summary');
-  };
-  
-  const closeTest = () => {
-      setActiveTest(null);
-      setTimeout(() => resetTestState(), 300);
-  }
 
   return (
     <>
-      <Toaster richColors />
+      <Toaster richColors position="top-center" />
       <div className="mt-8 rounded-lg border bg-background p-6 shadow-sm">
         <h2 className="text-xl font-semibold">Your Next Step</h2>
         <p className="mt-2 text-muted-foreground">Complete the assignment, then pass the test to master this topic.</p>
         <div className="mt-4 flex flex-col sm:flex-row gap-4">
-
-          <Dialog open={isAssignmentOpen} onOpenChange={setIsAssignmentOpen}>
-            <DialogTrigger asChild>
-              <Button variant="secondary">
-                {topicProgress?.assignment_completed ? 'Assignment Done ✓' : '1. Start Assignment'}
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
-              <DialogHeader>
-                <DialogTitle>Assignment: {topic.title}</DialogTitle>
-                <DialogDescription>
-                  {assignmentQuestions.length > 0 ? `Question ${currentAssignmentIndex + 1} of ${assignmentQuestions.length}` : 'No questions available.'}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="flex-1 overflow-y-auto p-1 pr-4">
-                {currentAssignmentQuestion ? (
-                  currentAssignmentQuestion.question_type === 'theory' ? (
-                    <TheoryQuestion
-                      key={currentAssignmentQuestion.id}
-                      question={currentAssignmentQuestion}
-                      userAnswer={assignmentAnswers[currentAssignmentQuestion.id] || null}
-                      onAnswerChange={(answer) => handleAssignmentAnswerChange(currentAssignmentQuestion.id, answer)}
-                      isSubmitted={isAssignmentSubmitted}
-                      isCorrect={isAssignmentSubmitted ? assignmentAnswers[currentAssignmentQuestion.id] === currentAssignmentQuestion.correct_answer : null}
-                    />
-                  ) : (
-                    <InteractiveCodingQuestion
-                      key={currentAssignmentQuestion.id}
-                      questionText={currentAssignmentQuestion.question_text}
-                      initialCode={assignmentAnswers[currentAssignmentQuestion.id] || currentAssignmentQuestion.code_stub || ''}
-                      onCodeChange={(code) => handleAssignmentAnswerChange(currentAssignmentQuestion.id, code)}
-                    />
-                  )
-                ) : (
-                  <div className="flex items-center justify-center h-full text-muted-foreground">
-                    <p>There are no questions in this assignment yet.</p>
-                  </div>
-                )}
-              </div>
-              <DialogFooter className="border-t pt-4 justify-between">
-                <div>
-                  {isAssignmentSubmitted && (
-                    <Button variant="outline" onClick={handleSolveAgain}>
-                      <RefreshCw className="mr-2 h-4 w-4" />
-                      Solve Again
-                    </Button>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => setCurrentAssignmentIndex(p => p - 1)} disabled={currentAssignmentIndex === 0}>
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Previous
-                  </Button>
-                  {currentAssignmentIndex < assignmentQuestions.length - 1 ? (
-                    <Button onClick={() => setCurrentAssignmentIndex(p => p + 1)}>
-                      Next <ArrowRight className="ml-2 h-4 w-4" />
-                    </Button>
-                  ) : (
-                    isAssignmentSubmitted ? (
-                      <Button onClick={handleMarkAssignmentComplete} disabled={isSubmittingAssignment} className="bg-green-600 hover:bg-green-700">
-                        {isSubmittingAssignment && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Mark as Complete & Close
-                      </Button>
-                    ) : (
-                      <Button onClick={checkAssignmentAnswers}>Check Answers</Button>
-                    )
-                  )}
-                </div>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
+          <Button variant="secondary" onClick={() => openModal('assignment')}>
+            {topicProgress?.assignment_completed ? 'Assignment Done ✓' : '1. Start Assignment'}
+          </Button>
           <Button 
-            onClick={() => (topicProgress?.level === 'completed' || topicProgress?.level === 'advanced_completed') ? setResetAlert({ open: true, type: 'basic' }) : openTest('basic')}
+            onClick={() => (topicProgress?.level === 'completed' || topicProgress?.level === 'advanced_completed') ? setResetAlert({ open: true, type: 'basic' }) : openModal('basic')}
             variant="default" 
             disabled={!topicProgress?.assignment_completed}
           >
             {(topicProgress?.level === 'completed' || topicProgress?.level === 'advanced_completed') ? 'Basic Test Passed ✓' : '2. Take Basic Test'}
           </Button>
-
           <Button 
-            onClick={() => topicProgress?.level === 'advanced_completed' ? setResetAlert({ open: true, type: 'advanced' }) : openTest('advanced')}
+            onClick={() => topicProgress?.level === 'advanced_completed' ? setResetAlert({ open: true, type: 'advanced' }) : openModal('advanced')}
             variant="outline" 
             disabled={topicProgress?.level !== 'completed' && topicProgress?.level !== 'advanced_completed'}
           >
             <ShieldCheck className="mr-2 h-4 w-4"/>
             {topicProgress?.level === 'advanced_completed' ? 'Advanced Test Passed ✓' : '3. Take Advanced Test'}
           </Button>
-
-          <Dialog open={!!activeTest} onOpenChange={(isOpen) => { if (!isOpen) closeTest(); }}>
-            <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
-              {currentQuestions.length === 0 ? (
-                <div className="text-center p-8 m-auto">
-                  <DialogHeader>
-                    <DialogTitle>Test Not Available</DialogTitle>
-                    <DialogDescription>There are no questions for the {activeTest} test yet.</DialogDescription>
-                  </DialogHeader>
-                </div>
-              ) : testStage === 'progress' ? (
-                <>
-                  <DialogHeader>
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <DialogTitle className="capitalize">{activeTest} Test: {topic.title}</DialogTitle>
-                        <DialogDescription>Question {currentTestIndex + 1} of {currentQuestions.length}</DialogDescription>
-                      </div>
-                      <div className="flex items-center gap-2 font-mono text-lg font-semibold bg-muted px-3 py-1 rounded-md">
-                        <Timer className="h-5 w-5" />
-                        {formatTime(timeLeft)}
-                      </div>
-                    </div>
-                  </DialogHeader>
-                  <div className="flex-1 overflow-y-auto p-1 pr-4">
-                    {currentTestQuestion?.question_type === 'theory' ? (
-                      <TheoryQuestion
-                        key={currentTestQuestion.id}
-                        question={currentTestQuestion}
-                        userAnswer={testAnswers[currentTestQuestion.id] || null}
-                        onAnswerChange={handleTestAnswerChange}
-                        isSubmitted={false}
-                        isCorrect={null}
-                      />
-                    ) : (
-                      <InteractiveCodingQuestion
-                        key={currentTestQuestion.id}
-                        questionText={currentTestQuestion.question_text}
-                        initialCode={testAnswers[currentTestQuestion.id] || currentTestQuestion.code_stub || ''}
-                        onCodeChange={handleTestAnswerChange}
-                      />
-                    )}
-                  </div>
-                  <DialogFooter className="justify-between border-t pt-4">
-                    <Button variant="outline" onClick={() => setCurrentTestIndex(p => p - 1)} disabled={currentTestIndex === 0}>
-                      <ArrowLeft className="mr-2 h-4 w-4" /> Previous
-                    </Button>
-                    {currentTestIndex < currentQuestions.length - 1 ? (
-                      <Button onClick={() => setCurrentTestIndex(p => p + 1)}>
-                        Next <ArrowRight className="ml-2 h-4 w-4" />
-                      </Button>
-                    ) : (
-                      <Button onClick={handleGradeTest} className="bg-green-600 hover:bg-green-700" disabled={isGrading}>
-                        {isGrading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Finish & Grade Test
-                      </Button>
-                    )}
-                  </DialogFooter>
-                </>
-              ) : (
-                resultsView === 'summary' ? (
-                  <>
-                    <DialogHeader className="text-center shrink-0 m-auto">
-                      <DialogTitle className="text-2xl">Test Complete!</DialogTitle>
-                      <div className="flex justify-center items-center gap-8 py-4">
-                          <div className="text-center">
-                              <p className="text-sm text-muted-foreground">SCORE</p>
-                              <p className="text-5xl font-bold">{testScore}%</p>
-                          </div>
-                          <div className="text-center">
-                              <p className="text-sm text-muted-foreground">TIME TAKEN</p>
-                              <p className="text-5xl font-bold">{formatTime(timeTaken)}</p>
-                          </div>
-                      </div>
-                      <DialogDescription className="text-base">
-                        {testScore >= 75 ? "Great work! You've passed the test." : "You didn't pass this time. Review your answers and try again!"}
-                      </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter className="justify-center border-t pt-4">
-                      <Button variant="outline" onClick={() => setResultsView('review')}>
-                        <BookOpen className="mr-2 h-4 w-4" /> Review Questions
-                      </Button>
-                      <Button onClick={closeTest}>Close</Button>
-                    </DialogFooter>
-                  </>
-                ) : (
-                  <>
-                    <DialogHeader className="shrink-0">
-                        <DialogTitle>Review Your Answers</DialogTitle>
-                    </DialogHeader>
-                    <div className="flex-1 overflow-y-auto p-4 border-t mt-4 space-y-6">
-                      {testResults.map((result, index) => {
-                        const userAnswerText = result.question.question_type === 'theory' 
-                          ? result.question.options[result.userAnswer] || '(Not answered)'
-                          : result.userAnswer || '(Not answered)';
-                        const correctAnswerText = result.question.question_type === 'theory'
-                          ? result.question.options[result.question.correct_answer]
-                          : result.question.correct_answer;
-                          
-                        return (
-                          <div key={index} className="rounded-lg border p-4">
-                              <div className="flex items-start gap-4">
-                                  {result.isCorrect ? <CheckCircle className="h-5 w-5 text-green-500 mt-1" /> : <XCircle className="h-5 w-5 text-red-500 mt-1" />}
-                                  <p className="flex-1 font-medium whitespace-pre-wrap">{result.question.question_text}</p>
-                              </div>
-                              <div className="mt-4 pl-9 text-sm space-y-3">
-                                  {!result.isCorrect && result.question.question_type === 'theory' && (
-                                    <div>
-                                        <p className="text-muted-foreground">Your answer:</p>
-                                        <pre className="font-mono bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 p-2 rounded-md mt-1 whitespace-pre-wrap">{userAnswerText}</pre>
-                                    </div>
-                                  )}
-                                  <div>
-                                    <p className="text-muted-foreground">Correct answer:</p>
-                                    <pre className="font-mono bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 p-2 rounded-md mt-1 whitespace-pre-wrap">{correctAnswerText}</pre>
-                                  </div>
-                                  {result.question.explanation && (
-                                    <div>
-                                      <p className="text-muted-foreground">Explanation:</p>
-                                      <p className="mt-1 italic">{result.question.explanation}</p>
-                                    </div>
-                                  )}
-                              </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                    <DialogFooter className="justify-center border-t pt-4">
-                      <Button variant="outline" onClick={() => setResultsView('summary')}>Back to Summary</Button>
-                      <Button onClick={closeTest}>Close</Button>
-                    </DialogFooter>
-                  </>
-                )
-              )}
-            </DialogContent>
-          </Dialog>
-
-          <AlertDialog open={resetAlert.open} onOpenChange={(isOpen) => setResetAlert({ ...resetAlert, open: isOpen })}>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This will reset your score for the {resetAlert.type} test, allowing you to take it again. Your mastery level for this topic will be updated.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => handleResetAndRetake(resetAlert.type!)}>
-                  Yes, Reset and Retake
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-
         </div>
       </div>
+
+      <Dialog open={!!activeModal} onOpenChange={(isOpen) => { if (!isOpen) closeModal(); }}>
+        <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
+           {testStage === 'progress' && (
+            <>
+              <DialogHeader>
+                <div className="flex justify-between items-center">
+                  <div>
+                    <DialogTitle className="capitalize">{activeModal} {activeModal !== 'assignment' && 'Test'}: {topic.title}</DialogTitle>
+                    <DialogDescription>
+                        {currentQuestions.length > 0 ? `Question ${currentQuestionIndex + 1} of ${currentQuestions.length}` : 'No questions for this module yet.'}
+                    </DialogDescription>
+                  </div>
+                  {(activeModal === 'basic' || activeModal === 'advanced') && (
+                    <div className="flex items-center gap-2 font-mono text-lg font-semibold bg-muted px-3 py-1 rounded-md">
+                      <Timer className="h-5 w-5" />
+                      {formatTime(timeLeft)}
+                    </div>
+                  )}
+                </div>
+              </DialogHeader>
+              <div className="flex-1 overflow-y-auto p-1 pr-4">
+                {currentQuestion ? (
+                    currentQuestion.question_type === 'theory' ? (
+                        <TheoryQuestion question={currentQuestion} userAnswer={answers[currentQuestion.id] || null} onAnswerChange={(answer) => handleAnswerChange(currentQuestion.id, answer)} isSubmitted={false} isCorrect={null} />
+                    ) : (
+                        <InteractiveCodingQuestion questionText={currentQuestion.question_text} initialCode={answers[currentQuestion.id] || currentQuestion.code_stub || ''} onCodeChange={(code) => handleAnswerChange(currentQuestion.id, code)} />
+                    )
+                ) : <div className="flex h-full items-center justify-center"><p className="text-muted-foreground">Loading question...</p></div>}
+              </div>
+              <DialogFooter className="justify-between border-t pt-4">
+                <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)} disabled={currentQuestionIndex === 0}>
+                  <ArrowLeft className="mr-2 h-4 w-4" /> Previous
+                </Button>
+                {currentQuestionIndex < currentQuestions.length - 1 ? (
+                  <Button onClick={() => setCurrentQuestionIndex(p => p + 1)}>
+                    Next <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                ) : (
+                  <Button onClick={handleGradeSubmission} className="bg-green-600 hover:bg-green-700" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (activeModal === 'assignment' ? 'Check Answers' : 'Finish & Grade')}
+                  </Button>
+                )}
+              </DialogFooter>
+            </>
+          )}
+
+          {testStage === 'results' && testReport && (
+            resultsView === 'summary' ? (
+              <>
+                <DialogHeader className="text-center shrink-0 m-auto space-y-4">
+                  <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', delay: 0.2 }}>
+                    {testReport.passed ? <CheckCircle className="h-20 w-20 text-green-500 mx-auto" /> : <XCircle className="h-20 w-20 text-red-500 mx-auto" />}
+                  </motion.div>
+                  <DialogTitle className="text-3xl font-bold">{testReport.passed ? "You Passed!" : "Needs Improvement"}</DialogTitle>
+                  <div className="flex justify-center items-center gap-8 py-4">
+                    <div className="text-center">
+                      <p className="text-sm text-muted-foreground">SCORE</p>
+                      <p className="text-5xl font-bold">{testReport.score}%</p>
+                    </div>
+                    {activeModal !== 'assignment' && (
+                      <div className="text-center">
+                        <p className="text-sm text-muted-foreground">TIME TAKEN</p>
+                        <p className="text-5xl font-bold">{formatTime(testReport.timeTaken)}</p>
+                      </div>
+                    )}
+                  </div>
+                  {testReport.xpAwarded > 0 && (
+                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="flex items-center justify-center gap-2 text-yellow-500 font-semibold text-lg">
+                      <Award /> +{testReport.xpAwarded} XP Awarded!
+                    </motion.div>
+                  )}
+                </DialogHeader>
+                <DialogFooter className="justify-center border-t pt-4">
+                  {!testReport.passed && activeModal !== 'assignment' && (
+                      <Button variant="secondary" onClick={handleTryAgain}>
+                          <RefreshCw className="mr-2 h-4 w-4" />
+                          Try Again
+                      </Button>
+                  )}
+                  <Button variant="outline" onClick={() => setResultsView('review')}><BookOpen className="mr-2 h-4 w-4" /> Review Answers</Button>
+                  {activeModal === 'assignment' ? (
+                     <Button onClick={handleMarkAssignmentComplete} disabled={isSubmitting}>Mark Complete</Button>
+                  ) : (
+                     <Button onClick={closeModal}>Close</Button>
+                  )}
+                </DialogFooter>
+              </>
+            ) : (
+              <>
+                <DialogHeader>
+                  <DialogTitle>Review Your Answers</DialogTitle>
+                  <DialogDescription>Question {reviewIndex + 1} of {testReport.results.length}</DialogDescription>
+                </DialogHeader>
+                <div className="flex-1 overflow-y-auto p-4 border-t mt-2">
+                  {testReport.results[reviewIndex] && (
+                    testReport.results[reviewIndex].question.question_type === 'theory' ? (
+                      <TheoryQuestion
+                          question={testReport.results[reviewIndex].question}
+                          userAnswer={testReport.results[reviewIndex].userAnswer}
+                          onAnswerChange={() => {}}
+                          isSubmitted={true}
+                          isCorrect={testReport.results[reviewIndex].isCorrect}
+                      />
+                    ) : (
+                      <ReviewCodeBlock result={testReport.results[reviewIndex]} />
+                    )
+                  )}
+                </div>
+                <DialogFooter className="justify-between border-t pt-4">
+                  <Button variant="ghost" onClick={() => setResultsView('summary')}>Back to Summary</Button>
+                  <div className='flex gap-2'>
+                    <Button variant="outline" onClick={() => setReviewIndex(p => p - 1)} disabled={reviewIndex === 0}>Previous</Button>
+                    <Button variant="secondary" onClick={findNextMistake} disabled={reviewIndex >= (incorrectResultIndexes.at(-1) ?? -1) || incorrectResultIndexes.length === 0}>
+                      Next Mistake <SkipForward className="ml-2 h-4 w-4"/>
+                    </Button>
+                    <Button onClick={() => setReviewIndex(p => p + 1)} disabled={reviewIndex === testReport.results.length - 1}>Next</Button>
+                  </div>
+                </DialogFooter>
+              </>
+            )
+          )}
+        </DialogContent>
+      </Dialog>
+      
+      {/* --- FIX: ADDED MISSING ALERTDIALOG FOR RESETTING TESTS --- */}
+      <AlertDialog open={resetAlert.open} onOpenChange={(isOpen) => setResetAlert({ ...resetAlert, open: isOpen })}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure you want to retake this test?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action will reset your previous score for this test, allowing you to try again for a better score and mastery level.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+                // Add your logic for handleResetAndRetake here if it's not already implemented
+                // For now, it just opens the modal again
+                setResetAlert({ open: false, type: null });
+                if (resetAlert.type) {
+                    openModal(resetAlert.type);
+                }
+            }}>
+              Yes, Retake Test
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

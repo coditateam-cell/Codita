@@ -1,24 +1,21 @@
-// src/components/dashboard/DashboardClientPage.tsx (Updated)
+// src/components/dashboard/DashboardClientPage.tsx (Upgraded)
 'use client';
 
 import Link from "next/link";
 import StatCard from '@/components/dashboard/StatCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Activity, Book, BarChart, Clock, SkipForward } from 'lucide-react';
+import { Activity, Book, BarChart, SkipForward, Circle, CheckCircle2, Target } from 'lucide-react';
 
-// Define types for the goals
-type Goal = {
-  id: string;
-  title: string;
-} | null;
+type Topic = { id: string; title: string; };
 
 interface DashboardClientPageProps {
   userName: string | null | undefined;
   topicsCompleted: number;
   totalTopics: number;
-  todaysGoal: Goal;
-  nextTopic: Goal;
+  todaysGoal: Topic[]; // Now an array of topics
+  streak: number;
+  nextTopic: Topic | null;
   lastVisitedTopicId?: string;
 }
 
@@ -27,6 +24,7 @@ export default function DashboardClientPage({
   topicsCompleted,
   totalTopics,
   todaysGoal,
+  streak,
   nextTopic,
   lastVisitedTopicId
 }: DashboardClientPageProps) {
@@ -34,7 +32,7 @@ export default function DashboardClientPage({
   
   const startLink = lastVisitedTopicId 
     ? `/learn/${lastVisitedTopicId}` 
-    : (todaysGoal ? `/learn/${todaysGoal.id}` : '/learn');
+    : (todaysGoal.length > 0 ? `/learn/${todaysGoal[0].id}` : '/learn');
 
   return (
     <div className="p-6 lg:p-8 flex flex-col gap-8">
@@ -48,10 +46,21 @@ export default function DashboardClientPage({
         </CardHeader>
         <CardContent className="space-y-4">
             <div>
-                <h3 className="text-sm font-semibold text-gray-500">TODAY'S GOAL</h3>
-                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-                    {todaysGoal?.title || "You've completed your roadmap! 🎉"}
-                </p>
+                <h3 className="text-sm font-semibold text-gray-500 flex items-center gap-2"><Target/> TODAY'S FOCUS</h3>
+                {todaysGoal.length > 0 ? (
+                    <ul className="mt-2 space-y-2">
+                        {todaysGoal.map(topic => (
+                            <li key={topic.id} className="flex items-center gap-3">
+                                <Circle className="h-5 w-5 text-muted-foreground/50 flex-shrink-0" />
+                                <p className="text-xl font-bold text-gray-800 dark:text-gray-100 truncate">{topic.title}</p>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p className="text-xl font-bold text-gray-800 dark:text-gray-100">
+                        You've completed your roadmap! 🎉
+                    </p>
+                )}
             </div>
           <Link href={startLink}>
             <Button>{lastVisitedTopicId ? 'Continue where you left off' : "Let's Start"}</Button>
@@ -66,13 +75,12 @@ export default function DashboardClientPage({
           value={`${progressPercentage}%`}
           icon={BarChart}
         />
-        <StatCard title="Streak Counter" value="🔥 0 days" icon={Activity} />
+        <StatCard title="Streak Counter" value={`🔥 ${streak} days`} icon={Activity} />
         <StatCard
           title="Topics Completed"
           value={`${topicsCompleted} / ${totalTopics}`}
           icon={Book}
         />
-        {/* New Upcoming Topic Card */}
         <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Coming Up Next</CardTitle>

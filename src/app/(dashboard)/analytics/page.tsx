@@ -1,10 +1,26 @@
-// src/app/(dashboard)/analytics/page.tsx
-
+// src/app/(dashboard)/analytics/page.tsx (Final Corrected Version)
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import AnalyticsClientPage from "@/components/dashboard/AnalyticsClientPage";
 
 export const dynamic = 'force-dynamic';
+
+// Define the shape of the data we expect from our Supabase functions.
+type TopicPerformance = {
+  name: string;
+  score: number;
+};
+
+type PerformanceMetrics = {
+  avg_time_per_question: string;
+  coding_accuracy: number;
+  theory_accuracy: number;
+};
+
+type ScoreTrend = {
+  week: string;
+  score: number;
+};
 
 export default async function AnalyticsPage() {
   const supabase = await createServer();
@@ -14,41 +30,57 @@ export default async function AnalyticsPage() {
     return redirect('/login');
   }
 
-  // --- Placeholder Data Generation ---
-  // In the future, this data would come from complex queries on user's test results.
+  // --- Fetch all analytics data in parallel ---
+  const [
+    { data: topicPerformanceData, error: topicError },
+    { data: performanceMetricsData, error: metricsError },
+    { data: scoreTrendData, error: trendError }
+  ] = await Promise.all([
+    supabase.rpc('get_topic_performance', { p_user_id: user.id }),
+    supabase.rpc('get_performance_metrics', { p_user_id: user.id }).single(),
+    supabase.rpc('get_score_trend', { p_user_id: user.id })
+  ]);
 
-  // 1. Heatmap Data: Strong vs. Weak Topics
-  // We'll simulate performance scores for a few topics.
-  const topicPerformance = [
-    { name: 'Variables & Data Types', score: 95 }, // Strong
-    { name: 'Loops & Iteration', score: 88 },      // Strong
-    { name: 'Functions', score: 65 },              // Average
-    { name: 'Object-Oriented Programming', score: 45 }, // Weak
-    { name: 'Error Handling', score: 75 },         // Average
-    { name: 'File I/O', score: 91 },               // Strong
-    { name: 'List Comprehensions', score: 55 },    // Weak
-  ];
+  if (topicError || metricsError || trendError) {
+    console.error({ topicError, metricsError, trendError });
+    return <p className="p-4 text-red-500">Could not load your analytics.</p>;
+  }
 
-  // 2. Performance Metrics
-  const performanceMetrics = {
-    avgTimePerCodingQuestion: '1m 32s', // Placeholder string
-    codingAccuracy: 82, // Percentage
-    theoryAccuracy: 91, // Percentage
-  };
+  // --- THIS IS THE FIX ---
+  // Use the fetched data, providing a full, type-safe default object
+  // for performanceMetrics to handle the case where the RPC returns null.
+  const topicPerformance: TopicPerformance[] = topicPerformanceData || [];
 
-  // 3. Score Improvement Over Time
-  const scoreTrend = [
-    { week: 'Week 1', score: 60 },
-    { week: 'Week 2', score: 68 },
-    { week: 'Week 3', score: 75 },
-    { week: 'Week 4', score: 85 },
-  ];
+let performanceMetrics: PerformanceMetrics = {
+  avg_time_per_question: '00:00',
+  coding_accuracy: 0,
+  theory_accuracy: 0,
+};
+
+if (
+  performanceMetricsData &&
+  typeof performanceMetricsData === 'object' &&
+  'avg_time_per_question' in performanceMetricsData &&
+  'coding_accuracy' in performanceMetricsData &&
+  'theory_accuracy' in performanceMetricsData
+) {
+  performanceMetrics = performanceMetricsData as PerformanceMetrics;
+}
+
+const scoreTrend: ScoreTrend[] = scoreTrendData || [];
+
+
+  // --- END OF FIX ---
 
   return (
     <AnalyticsClientPage
-      topicPerformance={topicPerformance}
-      performanceMetrics={performanceMetrics}
-      scoreTrend={scoreTrend}
+      topicPerformance={topicPerformance.map(item => ({...item, score: Math.round(item.score)}))}
+      performanceMetrics={{
+        avgTimePerCodingQuestion: performanceMetrics.avg_time_per_question,
+        codingAccuracy: Math.round(performanceMetrics.coding_accuracy),
+        theoryAccuracy: Math.round(performanceMetrics.theory_accuracy),
+      }}
+      scoreTrend={scoreTrend.map(item => ({...item, score: Math.round(item.score)}))}
     />
   );
 }

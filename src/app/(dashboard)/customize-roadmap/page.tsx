@@ -106,6 +106,17 @@ export default function CustomizeRoadmapPage() {
     } finally {
       setIsSaving(false);
     }
+    toast.promise(promise, {
+      loading: 'Saving your roadmap...',
+      success: () => {
+        // ---- THIS IS THE ONLY CHANGE ----
+        router.push('/set-schedule'); // Go to the new schedule page instead
+        // ---------------------------------
+        return 'Roadmap saved successfully! Now, let\'s set your schedule.';
+      },
+      error: 'Failed to save roadmap. Please try again.',
+    });
+    
   };
 
   if (isLoading) {

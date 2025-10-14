@@ -34,7 +34,7 @@ function Calendar({
         ),
         nav_button_previous: "absolute left-1",
         nav_button_next: "absolute right-1",
-        table: "w-full border-collapse space-y-1",
+        table: "w-full border-collapse",
         
         // --- THIS IS THE FIX ---
         head_row: "flex w-full", // Added w-full here
