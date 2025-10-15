@@ -18,6 +18,8 @@ import { Textarea } from '../ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import ReferralDialog from './ReferralDialog'; // 1. Import the new dialog
+import { Gift } from 'lucide-react';
 
 export default function ProfileDropdown() {
   const [user, setUser] = useState<User | null>(null);
@@ -73,6 +75,14 @@ export default function ProfileDropdown() {
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link href="/profile"><UserIcon className="mr-2 h-4 w-4" />Profile</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+            <ReferralDialog>
+                <div className="flex items-center w-full">
+                    <Gift className="mr-2 h-4 w-4" />
+                    <span>Refer a Friend</span>
+                </div>
+            </ReferralDialog>
           </DropdownMenuItem>
           <DialogTrigger asChild>
             <DropdownMenuItem>

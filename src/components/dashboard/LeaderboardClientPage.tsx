@@ -9,6 +9,9 @@ import UserRankCard from './UserRankCard';
 import UniversityRankingList from './UniversityRankingList';
 import UserRankingList from './UserRankingList';
 import { toast } from 'sonner';
+import { Gift } from 'lucide-react'; // 1. Import the icon
+import ReferralDialog from '../auth/ReferralDialog';
+import { Button } from "@/components/ui/button";
 
 // Define the types for our data
 type UserRank = { rank: number; username: string; avatar_url: string; xp: number; };
@@ -60,6 +63,20 @@ export default function LeaderboardClientPage({ initialData }: { initialData: an
                 </TabsList>
 
                 <Card className="mt-4">
+                    {activeTab === 'university' && (
+                        <CardHeader className="flex-row items-center justify-between border-b">
+                            <div>
+                                <CardTitle>My University Rankings</CardTitle>
+                                <CardDescription>See how you stack up against your peers.</CardDescription>
+                            </div>
+                            <ReferralDialog>
+                                <Button>
+                                    <Gift className="mr-2 h-4 w-4" />
+                                    Refer a Friend & Earn 50 XP
+                                </Button>
+                            </ReferralDialog>
+                        </CardHeader>
+                    )}
                     <CardContent className="p-0">
                         {isLoading ? (
                             <div className="flex justify-center items-center h-96">

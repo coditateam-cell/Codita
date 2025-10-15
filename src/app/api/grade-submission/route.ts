@@ -106,17 +106,19 @@ export async function POST(request: Request) {
     let xpAwarded = 0;
     const PASS_MARK = 75;
 
-    if (testType === 'basic' || testType === 'advanced') {
-      if (score >= PASS_MARK) {
-        xpAwarded = testType === 'basic' ? 10 : 30;
-        await supabase.rpc('award_xp', { p_user_id: user.id, p_amount: xpAwarded, p_description: `Passed ${testType} test for ${topicId}` });
-        
-        const newLevel = testType === 'basic' ? 'completed' : 'advanced_completed';
-        await supabase.from('user_topic_progress').upsert(
-            { user_id: user.id, topic_id: topicId, level: newLevel },
-            { onConflict: 'user_id, topic_id' }
-        );
-      }
+    if ((testType === 'basic' || testType === 'advanced') && score >= PASS_MARK) {
+        const { data: currentProgress } = await supabase.from('user_topic_progress').select('level').eq('user_id', user.id).eq('topic_id', topicId).single();
+        const currentLevel = currentProgress?.level;
+
+        if (testType === 'basic' && currentLevel !== 'completed' && currentLevel !== 'advanced_completed') {
+            xpAwarded = 10;
+            await supabase.from('user_topic_progress').upsert({ user_id: user.id, topic_id: topicId, level: 'completed' });
+            await supabase.rpc('award_xp', { p_user_id: user.id, p_amount: xpAwarded, p_description: `Passed basic test for ${topicId}` });
+        } else if (testType === 'advanced' && currentLevel !== 'advanced_completed') {
+            xpAwarded = 30;
+            await supabase.from('user_topic_progress').upsert({ user_id: user.id, topic_id: topicId, level: 'advanced_completed' });
+            await supabase.rpc('award_xp', { p_user_id: user.id, p_amount: xpAwarded, p_description: `Passed advanced test for ${topicId}` });
+        }
     }
 
     // Log the attempt, even if it's a custom test (testId can be null)

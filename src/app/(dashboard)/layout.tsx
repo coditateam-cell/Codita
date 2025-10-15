@@ -1,4 +1,4 @@
-// app/(dashboard)/layout.tsx
+// app/(dashboard)/layout.tsx (Reverted)
 import DashboardSidebar from '@/components/dashboard/DashboardSidebar';
 
 export default function DashboardLayout({

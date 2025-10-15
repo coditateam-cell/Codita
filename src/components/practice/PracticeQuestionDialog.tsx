@@ -30,13 +30,22 @@ interface PracticeQuestionDialogProps {
 
 export default function PracticeQuestionDialog({ question, isOpen, onOpenChange, onAttempt }: PracticeQuestionDialogProps) {
     const [userAnswer, setUserAnswer] = useState<string | null>(null);
+    const [userOutput, setUserOutput] = useState<string | null>(null); // <-- New state for output
     const [isSubmitted, setIsSubmitted] = useState(false);
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
     const [isChecking, setIsChecking] = useState(false);
 
+    const handleTryAgain = () => {
+        setUserOutput(null);
+        setIsSubmitted(false);
+        setIsCorrect(null);
+    };
+
+    // This effect now correctly initializes the state only when a new question is opened.
     useEffect(() => {
         if (isOpen && question) {
             setUserAnswer(question.question_type === 'coding' ? question.code_stub || '' : null);
+            setUserOutput(null);
             setIsSubmitted(false);
             setIsCorrect(null);
         }
@@ -66,8 +75,11 @@ export default function PracticeQuestionDialog({ question, isOpen, onOpenChange,
                 });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error);
+                
                 const output = data.output?.trim() || '';
+                setUserOutput(data.output || '(No output)'); // <-- Store the actual output
                 result = output === question.correct_answer.trim();
+
             } catch (error: any) {
                 toast.error(`Execution failed: ${error.message}`);
                 setIsChecking(false);
@@ -75,24 +87,21 @@ export default function PracticeQuestionDialog({ question, isOpen, onOpenChange,
             }
         }
         
-        // --- THIS IS NEW ---
-        // Report the attempt to the parent and the API
         try {
             await fetch('/api/question-attempts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ questionId: question.id, isCorrect: result })
             });
-            onAttempt(question.id, result); // Notify parent component to update UI
+            onAttempt(question.id, result);
         } catch (error) {
             console.error("Failed to save attempt:", error);
         }
-        // --- END OF NEW ---
 
         setIsCorrect(result);
         setIsSubmitted(true);
         setIsChecking(false);
-        toast[result ? 'success' : 'error'](result ? 'Correct!' : 'Incorrect. Try again!');
+        toast[result ? 'success' : 'error'](result ? 'Correct!' : 'Incorrect.');
     };
 
     return (
@@ -121,6 +130,8 @@ export default function PracticeQuestionDialog({ question, isOpen, onOpenChange,
                             onCodeChange={setUserAnswer}
                             isSubmitted={isSubmitted}
                             isCorrect={isCorrect}
+                            userOutput={userOutput}      // <-- Pass user output
+                            onTryAgain={handleTryAgain}     // <-- Pass reset handler
                         />
                     )}
                 </div>

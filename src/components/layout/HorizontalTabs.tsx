@@ -1,4 +1,4 @@
-// src/components/layout/HorizontalTabs.tsx (Updated)
+// src/components/layout/HorizontalTabs.tsx (Reverted)
 'use client';
 
 import Link from 'next/link';
@@ -29,9 +29,7 @@ export default function HorizontalTabs() {
     { href: learnHref, label: 'Learn' },
     { href: '/practice', label: 'Practice' },
     { href: '/saved', label: 'Saved' },
-    // --- ADD THIS LINE ---
     { href: '/leaderboard', label: 'Leaderboard' },
-    // ---------------------
     { href: '/test', label: 'Test' },
   ];
 
@@ -39,7 +37,6 @@ export default function HorizontalTabs() {
     <div className="w-full border-b bg-white dark:bg-gray-950/50">
       <nav className="flex items-center space-x-1 px-6">
         {navLinks.map((link) => {
-          // Updated isActive logic to handle the new leaderboard link correctly
           const isActive = (link.href === '/' && pathname === '/') || (link.href !== '/' && pathname.startsWith(link.href));
 
           return (

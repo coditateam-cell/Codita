@@ -99,6 +99,7 @@ export default async function DashboardPage() {
       streak={profile.current_streak ?? 0}
       nextTopic={nextTopic}
       lastVisitedTopicId={lastVisitedTopicId}
+      
     />
   );
 }

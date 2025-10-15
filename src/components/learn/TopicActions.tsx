@@ -116,6 +116,11 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
         setTestStage('results');
         setResultsView('summary');
         setReviewIndex(0);
+
+        if (report.xpAwarded > 0) {
+            toast.success(`+${report.xpAwarded} XP Earned!`);
+        }
+        
         if (activeModal !== 'assignment') {
             router.refresh();
         }
@@ -218,7 +223,7 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
       </div>
 
       <Dialog open={!!activeModal} onOpenChange={(isOpen) => { if (!isOpen) closeModal(); }}>
-        <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
+        <DialogContent className="max-w-5xl h-[90vh] flex flex-col">
            {testStage === 'progress' && (
             <>
               <DialogHeader>
@@ -240,9 +245,21 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
               <div className="flex-1 overflow-y-auto p-1 pr-4">
                 {currentQuestion ? (
                     currentQuestion.question_type === 'theory' ? (
-                        <TheoryQuestion question={currentQuestion} userAnswer={answers[currentQuestion.id] || null} onAnswerChange={(answer) => handleAnswerChange(currentQuestion.id, answer)} isSubmitted={false} isCorrect={null} />
+                        <TheoryQuestion
+                            key={currentQuestion.id} // Add key here
+                            question={currentQuestion} 
+                            userAnswer={answers[currentQuestion.id] || null} 
+                            onAnswerChange={(answer) => handleAnswerChange(currentQuestion.id, answer)} 
+                            isSubmitted={false} 
+                            isCorrect={null} 
+                        />
                     ) : (
-                        <InteractiveCodingQuestion questionText={currentQuestion.question_text} initialCode={answers[currentQuestion.id] || currentQuestion.code_stub || ''} onCodeChange={(code) => handleAnswerChange(currentQuestion.id, code)} />
+                        <InteractiveCodingQuestion
+                            key={currentQuestion.id} // And add key here
+                            questionText={currentQuestion.question_text} 
+                            initialCode={answers[currentQuestion.id] || currentQuestion.code_stub || ''} 
+                            onCodeChange={(code) => handleAnswerChange(currentQuestion.id, code)} 
+                        />
                     )
                 ) : <div className="flex h-full items-center justify-center"><p className="text-muted-foreground">Loading question...</p></div>}
               </div>
