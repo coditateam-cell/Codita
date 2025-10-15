@@ -1,17 +1,20 @@
-// src/app/layout.tsx (Corrected)
+// src/app/layout.tsx (Simplified)
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
-import TopBar from '@/components/layout/TopBar';
-import HorizontalTabs from '@/components/layout/HorizontalTabs';
-import { createServer } from '@/lib/supabase/server';
-import { ThemeProvider } from '@/components/providers/ThemeProvider'; // Correct import
+import { ThemeProvider } from '@/components/providers/ThemeProvider';
+import { Toaster } from '@/components/ui/sonner';
 
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: 'Codita',
-  description: 'Your personalized learninng platform',
+  description: 'Your personalized learning platform',
+  openGraph: {
+    title: 'Codita',
+    description: 'The fun way to master Python.',
+    images: ['/og-image.png'], // Assumes you create a public/og-image.png
+  },
 };
 
 export default async function RootLayout({
@@ -19,19 +22,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  
-  // ... (the self-healing profile logic remains the same)
-
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.className} bg-gray-50/50 dark:bg-gray-900`}>
-        {/* Simplified ThemeProvider usage */}
+      <body className={`${inter.className} bg-background text-foreground`}>
         <ThemeProvider>
-          <div className="flex min-h-screen flex-col">
-            <TopBar />
-            <HorizontalTabs />
-            <div className="flex-1">{children}</div>
-          </div>
+          <Toaster richColors position="top-center" />
+          {children}
         </ThemeProvider>
       </body>
     </html>

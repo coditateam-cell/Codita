@@ -1,50 +1,57 @@
-// src/middleware.ts
+// src/middleware.ts (Updated)
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function middleware(request: NextRequest) {
-  // Create a Supabase client that can be used in middleware
+  let response = NextResponse.next({
+    request: { headers: request.headers },
+  });
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) {
-          return request.cookies.get(name)?.value;
-        },
-        set(name: string, value: string, options: CookieOptions) {
-          request.cookies.set({ name, value, ...options });
-        },
-        remove(name: string, options: CookieOptions) {
-          // --- THIS IS THE CORRECTED LINE ---
-          request.cookies.delete(name);
-        },
+        get(name: string) { return request.cookies.get(name)?.value },
+        set(name: string, value: string, options: CookieOptions) { response.cookies.set({ name, value, ...options }) },
+        remove(name: string, options: CookieOptions) { response.cookies.set({ name, value: '', ...options }) },
       },
     }
   );
 
-  // Get the current user's session
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
+  const { data: { session } } = await supabase.auth.getSession();
   const { pathname } = request.nextUrl;
 
-  // If user is not logged in and is trying to access the main page, redirect to /login
-  if (!session && pathname === '/') {
+  // If user is logged in and trying to access the landing page, redirect to dashboard
+  if (session && pathname === '/') {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
+  }
+
+  // If user is logged out and trying to access protected app pages, redirect to login
+  const protectedPaths = ['/dashboard', '/learn', '/practice', '/saved', '/test', '/profile', '/leaderboard'];
+  if (!session && protectedPaths.some(path => pathname.startsWith(path))) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
-
-  // If user is logged in and is trying to access the login page, redirect to the main page
+  
+  // If user is logged in and is trying to access the login page, redirect to dashboard
   if (session && pathname === '/login') {
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
-  // Continue with the request if no redirection is needed
-  return NextResponse.next();
+  return response;
 }
 
-// This configures the middleware to run only on specific paths
+// This configures the middleware to run on all relevant paths
 export const config = {
-  matcher: ['/', '/login'],
+  matcher: [
+    '/',
+    '/dashboard/:path*',
+    '/learn/:path*',
+    '/practice/:path*',
+    '/saved/:path*',
+    '/test/:path*',
+    '/profile/:path*',
+    '/leaderboard/:path*',
+    '/login',
+  ],
 };
