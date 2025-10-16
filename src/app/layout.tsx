@@ -8,12 +8,15 @@ import { Toaster } from '@/components/ui/sonner';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
+  // Add the metadataBase property
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
+
   title: 'Codita',
   description: 'Your personalized learning platform',
   openGraph: {
     title: 'Codita',
     description: 'The fun way to master Python.',
-    images: ['/og-image.png'], // Assumes you create a public/og-image.png
+    images: ['/og-image.png'],
   },
 };
 

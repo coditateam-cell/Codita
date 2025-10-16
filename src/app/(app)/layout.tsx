@@ -1,6 +1,7 @@
-// src/app/(app)/layout.tsx
+// src/app/(app)/layout.tsx (Updated)
 import TopBar from '@/components/layout/TopBar';
 import HorizontalTabs from '@/components/layout/HorizontalTabs';
+
 
 export default function AppLayout({
   children,

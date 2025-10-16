@@ -60,7 +60,8 @@ export default async function RoadmapPage() {
     <main className="p-6 lg:p-10">
       <div className="relative mb-8 text-center">
         <h1 className="text-4xl font-bold">Your Personalized Roadmap</h1>
-        <p className="text-gray-600 mt-2">This is your custom learning path. Let's get started!</p>
+        {/* FIX: Use text-muted-foreground for theme awareness */}
+        <p className="text-muted-foreground mt-2">This is your custom learning path. Let's get started!</p>
         <div className="absolute top-0 right-0">
           <Link href="/customize-roadmap">
             <Button variant="outline">Modify Roadmap</Button>
@@ -79,14 +80,15 @@ export default async function RoadmapPage() {
         <div className="max-w-3xl mx-auto">
           <ul className="space-y-4">
             {mainTopics.map((category, index) => (
-              <li key={category} className="p-6 border rounded-lg bg-white shadow-sm">
+              <li key={category} className="p-6 border rounded-lg bg-card shadow-sm"> {/* FIX: Use bg-card */}
                 <div className="flex items-center gap-4">
-                  <div className="flex-shrink-0 w-12 h-12 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center font-bold text-xl">
+                  <div className="flex-shrink-0 w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center font-bold text-xl">
                     {index + 1}
                   </div>
                   <div>
                     <h2 className="text-xl font-bold">{category}</h2>
-                    <p className="text-gray-600">Contains {groupedRoadmap[category].topics.length} sub-topics</p>
+                    {/* FIX: Use text-muted-foreground */}
+                    <p className="text-muted-foreground">Contains {groupedRoadmap[category].topics.length} sub-topics</p>
                   </div>
                 </div>
               </li>

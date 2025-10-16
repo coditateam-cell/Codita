@@ -7,6 +7,7 @@ import PrimaryGoalStep from './PrimaryGoalStep';     // Assuming this file exist
 import LearningStyleStep from './LearningStyleStep'; // Assuming this file exists
 import { User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
+import { motion } from 'framer-motion';
 
 // The types for the choices
 type KnowledgeLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -51,7 +52,7 @@ export default function OnboardingWizard({ user }: { user: User }) {
       loading: 'Generating your personalized roadmap...',
       success: () => {
         // On success, redirect to the homepage. The logic in page.tsx will then show the dashboard.
-        window.location.href = '/customize-roadmap';
+        window.location.href = '/view-roadmap';
         return 'Roadmap generated successfully!';
       },
       error: 'Failed to generate roadmap. Please try again.',
@@ -70,6 +71,12 @@ export default function OnboardingWizard({ user }: { user: User }) {
 
   return (
     <main className="container mx-auto py-10">
+      {/* 1. Wrap the content in a motion.div */}
+            <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, ease: 'easeOut' }}
+            ></motion.div>
       <h1 className="text-4xl font-bold text-center mb-8">Let's Personalize Your Learning Path</h1>
       <div className="max-w-2xl mx-auto p-4">
         {step === 1 && <KnowledgeLevelStep onSelect={(level) => { setKnowledgeLevel(level); setStep(2); }} />}

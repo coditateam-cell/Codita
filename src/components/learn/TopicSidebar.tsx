@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Circle, CheckCircle2, ChevronDown } from 'lucide-react';
-import { GroupedTopics } from '@/app/learn/LearnPageClient'; // Assuming type is exported from here
+import { GroupedTopics } from '@/app//(app)/learn/LearnPageClient'; // Assuming type is exported from here
 
 type UserProgress = { topic_id: string; level: string; };
 

@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import ReferralDialog from './ReferralDialog'; // 1. Import the new dialog
 import { Gift } from 'lucide-react';
+import { Linkedin, Instagram } from 'lucide-react'; // Import new icons
 
 export default function ProfileDropdown() {
   const [user, setUser] = useState<User | null>(null);
@@ -161,6 +162,25 @@ export default function ProfileDropdown() {
                             </a>
                         </div>
                     </div>
+                    <div className="flex items-center gap-4 p-4 border rounded-md">
+                                <Linkedin className="h-6 w-6 text-primary" />
+                                <div>
+                                    <h3 className="font-semibold">LinkedIn</h3>
+                                    <a href="YOUR_LINKEDIN_PROFILE_URL_HERE" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                        Follow our journey
+                                    </a>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-4 p-4 border rounded-md">
+                                <Instagram className="h-6 w-6 text-primary" />
+                                <div>
+                                    <h3 className="font-semibold">Instagram</h3>
+                                    <a href="https://www.instagram.com/codita.official" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                        @codita.official
+                                    </a>
+                                </div>
+                            </div>
+                            {/* --- END OF NEW SECTION --- */}
                 </div>
             </TabsContent>
         </Tabs>

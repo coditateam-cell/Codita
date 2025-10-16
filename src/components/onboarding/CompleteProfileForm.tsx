@@ -10,14 +10,21 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { motion } from 'framer-motion';
 
 // A placeholder list of universities. You can replace this with your actual list.
 const universityOptions = [
     'None',
     'Gujarat Technological University',
     'Nirma University',
+    'LDRP Institute of Technology and Research',
+    'Ahmedabad Institute of Technology',
     'Pandit Deendayal Energy University',
     'Ahmedabad University',
+    'DA-IICT',
+    'Dharmsinh Desai University',
+    'L.D.College Of Engineering',
+    'Parul University',
     'Other'
 ];
 
@@ -47,7 +54,7 @@ export default function CompleteProfileForm() {
             toast.success("Profile created! Let's personalize your learning path.");
             // Refresh the page. The logic on the dashboard page will now see the completed profile
             // and automatically move the user to the next onboarding step.
-            router.refresh();
+            router.push('/onboarding');
         } else {
             toast.error(data.error || "An error occurred.");
         }
@@ -56,7 +63,13 @@ export default function CompleteProfileForm() {
     };
 
     return (
-        <main className="container mx-auto flex min-h-screen items-center justify-center">
+        <main className="flex min-h-screen items-center justify-center mx-auto w-full px-4">
+            <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, ease: 'easeOut' }}
+                className="w-full max-w-md"
+            ></motion.div>
             <Card className="w-full max-w-md">
                 <CardHeader>
                     <CardTitle className="text-2xl">Welcome to Codita!</CardTitle>

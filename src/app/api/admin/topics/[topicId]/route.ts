@@ -2,30 +2,39 @@
 import { createServer } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
-// Define the type for the params promise
-type RouteParams = { params: Promise<{ topicId: string }> };
+type RouteParams = { params: { topicId: string } };
 
 export async function POST(
   request: Request,
   { params }: RouteParams
 ) {
-  // Await the params to safely get the topicId
-  const { topicId } = await params;
+  const { topicId } = params;
   
   const supabase = await createServer();
   const { data: { user } } = await supabase.auth.getUser();
 
-  // Role check
   const { data: profile } = await supabase.from('profiles').select('role').eq('id', user!.id).single();
   if (profile?.role !== 'admin') {
     return new Response('Unauthorized', { status: 401 });
   }
 
-  const { title, category, order_number, has_assignment, has_test } = await request.json();
+  const topicData = await request.json();
+
+  // --- THIS IS THE FIX ---
+  // We build the update object explicitly to ensure boolean 'false' is included.
+  const dataToUpdate = {
+    title: topicData.title,
+    category: topicData.category,
+    order_number: topicData.order_number,
+    // Coerce to boolean to handle any incoming value, defaulting to 'false' if undefined.
+    has_assignment: !!topicData.has_assignment,
+    has_test: !!topicData.has_test,
+  };
+  // --- END OF FIX ---
 
   const { error } = await supabase
     .from('topics')
-    .update({ title, category, order_number, has_assignment, has_test })
+    .update(dataToUpdate) // Use the new, clean object
     .eq('id', topicId);
 
   if (error) {

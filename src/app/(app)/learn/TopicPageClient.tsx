@@ -11,7 +11,12 @@ import TopicActions from '@/components/learn/TopicActions';
 import NotesEditor from '@/components/learn/NotesEditor';
 import { toast } from 'sonner';
 
-type Topic = { id: string; title: string; };
+type Topic = {
+  id: string;
+  title: string;
+  has_assignment: boolean;
+  has_test: boolean;
+};
 type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image' | 'task'; block_data: any; };
 type NavTopic = { id: string; title: string; } | null;
 

@@ -22,7 +22,7 @@ type TestType = 'assignment' | 'basic' | 'advanced';
 type TestReport = { score: number; timeTaken: number; xpAwarded: number; passed: boolean; results: TestResult[]; };
 
 interface TopicActionsProps {
-  topic: { id: string; title: string; };
+  topic: { id: string; title: string; has_assignment: boolean; has_test: boolean; };
   topicId: string;
   assignmentQuestions: Question[];
   testQuestions: Question[];

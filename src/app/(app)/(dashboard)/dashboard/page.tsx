@@ -34,10 +34,10 @@ export default async function DashboardPage() {
   }
 
   if (!profile?.username) {
-    return <><Toaster richColors /><CompleteProfileForm /></>;
+    redirect('/complete-profile');
   }
   if (!profile?.knowledge_level) {
-    return <><Toaster richColors /><OnboardingWizard user={user} /></>;
+    redirect('/onboarding');
   }
   
   const { data: rawRoadmapData, error: roadmapError } = await supabase

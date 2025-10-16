@@ -13,6 +13,7 @@ import { toast, Toaster } from 'sonner';
 import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { motion } from 'framer-motion';
 
 const daysBetween = (start?: Date, end?: Date): number => {
     if (!start || !end) return 0;
@@ -66,7 +67,8 @@ export default function SetSchedulePage() {
         toast.promise(promise, {
             loading: 'Calculating your daily plan...',
             success: () => {
-                router.push('/'); // Redirect to the main dashboard
+                // THIS IS THE ONLY CHANGE
+                router.push('/dashboard'); // The final step now goes to the dashboard
                 return 'Your schedule is set!';
             },
             error: (err) => `Failed to save: ${err.message}`,
@@ -81,8 +83,14 @@ export default function SetSchedulePage() {
     const timePerDay = topicsPerDay * 20; // Assuming 20 mins per topic
 
     return (
-        <main className="container mx-auto p-6 lg:p-10 flex items-center justify-center min-h-full">
+        <main className="container mx-auto p-6 lg:p-10 flex items-center justify-center min-h-screen">
             <Toaster richColors />
+            <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, ease: 'easeOut' }}
+                className="w-full max-w-lg"
+            ></motion.div>
             <Card className="w-full max-w-lg animate-in fade-in-50">
                 <CardHeader>
                     <CardTitle className="text-2xl">Set Your Learning Schedule</CardTitle>
