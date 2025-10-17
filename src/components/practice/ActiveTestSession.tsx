@@ -29,9 +29,23 @@ const formatTime = (seconds: number) => {
     return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 
+// ...
 function ReviewCodeBlock({ result }: { result: TestResult }) {
+    const isCorrect = result.isCorrect;
     return (
         <div className="space-y-6">
+            {/* --- ADD THIS SECTION --- */}
+            <div
+              className={`flex items-start gap-3 rounded-lg p-4 text-sm
+                ${isCorrect ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'} `}
+            >
+              {isCorrect ? <CheckCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-green-600" /> : <XCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-red-600" />}
+              <div>
+                <p className="font-bold text-base">{isCorrect ? 'Correct!' : 'Incorrect.'}</p>
+              </div>
+            </div>
+            {/* --- END OF ADDED SECTION --- */}
+
             <p className="font-medium whitespace-pre-wrap">{result.question.question_text}</p>
             {!result.isCorrect && (
                 <div>
@@ -51,6 +65,7 @@ function ReviewCodeBlock({ result }: { result: TestResult }) {
         </div>
     );
 }
+// ...
 
 export default function ActiveTestSession({ questions, onFinish }: ActiveTestSessionProps) {
   const [testStage, setTestStage] = useState<'progress' | 'results'>('progress');

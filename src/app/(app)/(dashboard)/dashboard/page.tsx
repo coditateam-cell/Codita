@@ -9,8 +9,8 @@ import { Toaster } from "sonner";
 export const dynamic = 'force-dynamic';
 
 // Type definitions remain the same
-type Topic = { id: string; title: string; };
-type RoadmapItem = { sequence: number; status: string; scheduled_for: string; topics: Topic | null; };
+type Topic = { id: string; title: string; status: string; };
+type RoadmapItem = { sequence: number; status: string; scheduled_for: string; topics: { id: string; title: string; } | null; };
 
 export default async function DashboardPage() {
   const supabase = await createServer();
@@ -78,16 +78,32 @@ export default async function DashboardPage() {
   yesterday.setDate(yesterday.getDate() - 1);
   const yesterdayString = yesterday.toISOString().split('T')[0];
 
-  const todaysTopics = roadmap.filter(item => item.scheduled_for === today).map(item => item.topics).filter(Boolean) as Topic[];
+  const todaysTopics = roadmap
+      .filter(item => item.scheduled_for === today && item.topics)
+      .map(item => ({ ...item.topics!, status: item.status })) as Topic[];
+
   const unfinishedYesterdayTopics = roadmap
-      .filter(item => item.scheduled_for === yesterdayString && item.status !== 'completed')
-      .map(item => item.topics)
-      .filter(Boolean) as Topic[];
+      .filter(item => item.scheduled_for === yesterdayString && item.status !== 'completed' && item.topics)
+      .map(item => ({ ...item.topics!, status: item.status })) as Topic[];
       
   const todaysGoalTopics = [...unfinishedYesterdayTopics, ...todaysTopics];
 
   const firstUncompleted = roadmap.find(item => item.status !== 'completed');
-  const nextTopic = roadmap.find(item => item.sequence === (firstUncompleted?.sequence || 0) + 1)?.topics || null;
+  
+  // --- THIS IS THE FIX ---
+  // Find the next full roadmap item
+  const nextRoadmapItem = roadmap.find(item => item.sequence === (firstUncompleted?.sequence || 0) + 1);
+
+  // Build the nextTopic object to match the 'Topic' type
+  const nextTopic: Topic | null = nextRoadmapItem && nextRoadmapItem.topics
+    ? {
+        id: nextRoadmapItem.topics.id,
+        title: nextRoadmapItem.topics.title,
+        status: nextRoadmapItem.status
+      }
+    : null;
+  // --- END OF FIX ---
+    
   const lastVisitedTopicId = firstUncompleted?.topics?.id;
 
   return (

@@ -75,7 +75,12 @@ export default function ProgressClientPage({
         <Card>
           <CardHeader>
             <div className="flex justify-between items-center">
-                <CardTitle>Weekly Activity</CardTitle>
+                {/* 2. Update CardTitle and add description */}
+                <div>
+                  <CardTitle>Daily Activity</CardTitle>
+                  <CardDescription>Your hours spent this week.</CardDescription>
+                </div>
+                {/* 3. Your pagination logic is already perfect and needs no changes */}
                 <div className="flex gap-2">
                     <Link href={`/progress?weekOffset=${weekOffset + 1}`}>
                         <Button variant="outline" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
@@ -87,12 +92,26 @@ export default function ProgressClientPage({
             </div>
           </CardHeader>
           <CardContent>
-             {/* --- THIS IS THE FIX --- */}
              {hasActivity ? (
                 <ResponsiveContainer width="100%" height={250}>
                     <BarChart data={timeSpentData}>
-                        <XAxis dataKey="name" stroke="#888888" fontSize={12} axisLine={false} tickLine={false} />
-                        <YAxis stroke="#888888" fontSize={12} axisLine={false} tickLine={false} allowDecimals={false} domain={[0, 'auto']} />
+                        {/* 4. Update the XAxis and YAxis */}
+                        <XAxis 
+                          dataKey="name" // This will now be "Mon", "Tue", "Wed", etc.
+                          stroke="#888888" 
+                          fontSize={12} 
+                          axisLine={false} 
+                          tickLine={false} 
+                        />
+                        <YAxis 
+                          stroke="#888888" 
+                          fontSize={12} 
+                          axisLine={false} 
+                          tickLine={false} 
+                          allowDecimals={false} 
+                          domain={[0, 'auto']} 
+                          label={{ value: 'Hours', angle: -90, position: 'insideLeft', offset: 10, style: { textAnchor: 'middle', fill: '#888' } }}
+                        />
                         <Tooltip wrapperClassName="!bg-background !border-border" />
                         <Legend />
                         <Bar dataKey="hours" fill="#0088FE" name="Hours Spent" radius={[4, 4, 0, 0]} />
@@ -103,7 +122,6 @@ export default function ProgressClientPage({
                     <p>No activity recorded for this period.</p>
                 </div>
              )}
-             {/* --- END OF FIX --- */}
           </CardContent>
         </Card>
       </div>

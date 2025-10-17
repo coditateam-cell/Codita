@@ -1,4 +1,4 @@
-// src/app/api/grade-submission/route.ts (Upgraded to handle Custom Tests)
+// src/app/api/grade-submission/route.ts
 import { createServer } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
@@ -7,6 +7,71 @@ type TestCase = {
   input: string;
   output: string;
 };
+
+type DailyGoalTopic = {
+  topic_id: string;
+  status: string;
+};
+
+// --- HELPER FUNCTION ---
+async function checkAndAwardDailyGoal(supabase: any, user: any, topicId: string) {
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayString = yesterday.toISOString().split('T')[0];
+
+    const { data: dailyGoalTopics, error: goalError } = await supabase
+      .from('user_roadmap_topics')
+      .select('topic_id, status')
+      .eq('user_id', user.id)
+      .in('scheduled_for', [today, yesterdayString]);
+
+    if (goalError) throw goalError;
+
+    // --- 2. APPLY THE TYPE TO 't' ---
+    const relevantTopics = (dailyGoalTopics || []).filter((t: DailyGoalTopic) => 
+      t.status !== 'completed' || t.topic_id === topicId
+    );
+
+    if (relevantTopics.length === 0) {
+      return false;
+    }
+
+    // --- 3. APPLY THE TYPE TO 't' HERE AS WELL ---
+    const allDailyTopicsCompleted = relevantTopics.every((t: DailyGoalTopic) => 
+      t.status === 'completed' || t.topic_id === topicId
+    );
+
+    if (allDailyTopicsCompleted) {
+      // ... (rest of the function is correct)
+      const { data: dailyProgress, error: progressError } = await supabase
+        .from('daily_progress')
+        .select('completed')
+        .eq('user_id', user.id)
+        .eq('log_date', today)
+        .single();
+      
+      if (progressError && progressError.code !== 'PGRST116') {
+        throw progressError;
+      }
+
+      if (!dailyProgress || !dailyProgress.completed) {
+        await supabase.rpc('award_xp', { p_user_id: user.id, p_amount: 5, p_description: "Daily Goal Completed!" });
+        await supabase.rpc('update_daily_progress_and_streak', { p_user_id: user.id });
+        await supabase.from('daily_progress').upsert({ user_id: user.id, log_date: today, completed: true });
+        
+        return true; 
+      }
+    }
+    return false;
+  } catch (error) {
+    console.error("Error in checkAndAwardDailyGoal:", error);
+    return false;
+  }
+}
+// --- END OF HELPER FUNCTION ---
+
 
 export async function POST(request: Request) {
   const supabase = await createServer();
@@ -26,8 +91,6 @@ export async function POST(request: Request) {
     let questions: any[] = [];
     let testId: string | null = null;
 
-    // --- THIS IS THE FIX ---
-    // Handle 'custom' tests differently from pre-defined tests
     if (testType === 'custom') {
         const questionIds = Object.keys(answers);
         if (questionIds.length === 0) {
@@ -40,10 +103,8 @@ export async function POST(request: Request) {
         
         if (questionsError) throw questionsError;
         questions = questionsData || [];
-        // For custom tests, we don't have a specific test_id in the `tests` table.
         testId = null; 
     } else {
-        // Handle pre-defined tests like 'basic', 'advanced', 'assignment'
         const { data: testData, error: testError } = await supabase
             .from('tests')
             .select('id, test_questions( questions(*, test_cases) )')
@@ -57,7 +118,6 @@ export async function POST(request: Request) {
         questions = testData.test_questions.map((tq: any) => tq.questions).filter(Boolean);
         testId = testData.id;
     }
-    // --- END OF FIX ---
 
     if (questions.length === 0) {
         return NextResponse.json({ error: 'No questions found for this submission.' }, { status: 404 });
@@ -66,6 +126,8 @@ export async function POST(request: Request) {
     let correctCount = 0;
     const results = [];
 
+    // --- THIS IS THE CORRECTED LOOP ---
+    // All variables are declared *inside* the loop or before it.
     for (const question of questions) {
       const userAnswer = answers[question.id] || '';
       let isCorrect = false;
@@ -97,14 +159,15 @@ export async function POST(request: Request) {
       }
 
       if (isCorrect) correctCount++;
+      // The push is INSIDE the loop, so all variables are in scope.
       results.push({ question, userAnswer, isCorrect, userOutput });
     }
-
-    
+    // --- END OF LOOP ---
 
     const score = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
     let xpAwarded = 0;
     const PASS_MARK = 75;
+    let dailyGoalCompleted = false; // This is new
 
     if ((testType === 'basic' || testType === 'advanced') && score >= PASS_MARK) {
         const { data: currentProgress } = await supabase.from('user_topic_progress').select('level').eq('user_id', user.id).eq('topic_id', topicId).single();
@@ -112,12 +175,27 @@ export async function POST(request: Request) {
 
         if (testType === 'basic' && currentLevel !== 'completed' && currentLevel !== 'advanced_completed') {
             xpAwarded = 10;
-            await supabase.from('user_topic_progress').upsert({ user_id: user.id, topic_id: topicId, level: 'completed' });
-            await supabase.rpc('award_xp', { p_user_id: user.id, p_amount: xpAwarded, p_description: `Passed basic test for ${topicId}` });
+            // Use Promise.all to update both tables
+            await Promise.all([
+              supabase.from('user_topic_progress').upsert({ user_id: user.id, topic_id: topicId, level: 'completed' }),
+              supabase.from('user_roadmap_topics').update({ status: 'completed' }).eq('user_id', user.id).eq('topic_id', topicId),
+              supabase.rpc('award_xp', { p_user_id: user.id, p_amount: xpAwarded, p_description: `Passed basic test for ${topicId}` })
+            ]);
+
+            // Now that the test is passed, check if this completes the daily goal
+            dailyGoalCompleted = await checkAndAwardDailyGoal(supabase, user, topicId);
+
         } else if (testType === 'advanced' && currentLevel !== 'advanced_completed') {
             xpAwarded = 30;
-            await supabase.from('user_topic_progress').upsert({ user_id: user.id, topic_id: topicId, level: 'advanced_completed' });
-            await supabase.rpc('award_xp', { p_user_id: user.id, p_amount: xpAwarded, p_description: `Passed advanced test for ${topicId}` });
+            // Use Promise.all to update both tables
+            await Promise.all([
+              supabase.from('user_topic_progress').upsert({ user_id: user.id, topic_id: topicId, level: 'advanced_completed' }),
+              supabase.from('user_roadmap_topics').update({ status: 'completed' }).eq('user_id', user.id).eq('topic_id', topicId),
+              supabase.rpc('award_xp', { p_user_id: user.id, p_amount: xpAwarded, p_description: `Passed advanced test for ${topicId}` })
+            ]);
+            
+            // Check for daily goal completion here too
+            dailyGoalCompleted = await checkAndAwardDailyGoal(supabase, user, topicId);
         }
     }
 
@@ -132,12 +210,14 @@ export async function POST(request: Request) {
 
     revalidatePath('/(dashboard)', 'layout');
 
+    // Return the new flag to the client
     return NextResponse.json({
       score,
       timeTaken: timeTaken || 0,
       xpAwarded,
       passed: score >= PASS_MARK,
       results,
+      dailyGoalCompleted: dailyGoalCompleted 
     });
 
   } catch (error: any) {

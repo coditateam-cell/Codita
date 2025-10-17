@@ -1,4 +1,4 @@
-// src/components/ui/calendar.tsx (Final Version with Layout Fix)
+// src/components/ui/calendar.tsx (Corrected)
 "use client"
 
 import * as React from "react"
@@ -34,16 +34,16 @@ function Calendar({
         ),
         nav_button_previous: "absolute left-1",
         nav_button_next: "absolute right-1",
-        table: "w-full border-collapse",
+        table: "w-full border-collapse", // Use space-y-1 for rows
         
-        // --- THIS IS THE FIX ---
-        head_row: "flex w-full", // Added w-full here
-        // --- END OF FIX ---
-
+        // --- START OF THE FIX ---
+        head_row: "flex w-full",
         head_cell:
-          "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]",
+          "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]", // 1. Replaced w-full with w-9
         row: "flex w-full mt-2",
-        cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+        cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20", // 2. Replaced flex-1 with w-9
+        // --- END OF THE FIX ---
+
         day: cn(
           buttonVariants({ variant: "ghost" }),
           "h-9 w-9 p-0 font-normal aria-selected:opacity-100"

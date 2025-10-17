@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Trophy } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { toast } from 'sonner'; // 1. Import toast
 
 export default function UserXP() {
   const [xp, setXp] = useState(0);
@@ -31,7 +32,6 @@ export default function UserXP() {
 
     fetchInitialXp();
 
-    // Listen for real-time updates to the user's profile
     const channel = supabase
       .channel('profile-xp-changes')
       .on(
@@ -39,6 +39,16 @@ export default function UserXP() {
         { event: 'UPDATE', schema: 'public', table: 'profiles' },
         (payload) => {
           const newXp = (payload.new as { xp: number }).xp;
+          
+          // 2. Check if XP has increased and show a toast
+          setLastXp((currentLastXp) => {
+            if (newXp > currentLastXp) {
+              const diff = newXp - currentLastXp;
+              toast.success(`+${diff} XP Awarded! 🎉`);
+            }
+            return newXp; // Update lastXp for the next change
+          });
+
           setXp(newXp);
         }
       )
@@ -47,14 +57,14 @@ export default function UserXP() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, []); // lastXp is intentionally not in the dependency array
 
-  // Animate the change
-  useEffect(() => {
-    if (xp !== lastXp) {
-      setLastXp(xp);
-    }
-  }, [xp, lastXp]);
+  // Animate the change (this effect is no longer needed)
+  // useEffect(() => {
+  //   if (xp !== lastXp) {
+  //     setLastXp(xp);
+  //   }
+  // }, [xp, lastXp]);
 
   return (
     <div className="flex items-center gap-2 font-semibold text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded-full">

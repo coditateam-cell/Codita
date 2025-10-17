@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Activity, Book, BarChart, SkipForward, Circle, CheckCircle2, Target } from 'lucide-react';
 
-type Topic = { id: string; title: string; };
+type Topic = { id: string; title: string; status: string; };
 
 interface DashboardClientPageProps {
   userName: string | null | undefined;
@@ -49,12 +49,20 @@ export default function DashboardClientPage({
                 <h3 className="text-sm font-semibold text-gray-500 flex items-center gap-2"><Target/> TODAY'S FOCUS</h3>
                 {todaysGoal.length > 0 ? (
                     <ul className="mt-2 space-y-2">
-                        {todaysGoal.map(topic => (
-                            <li key={topic.id} className="flex items-center gap-3">
-                                <Circle className="h-5 w-5 text-muted-foreground/50 flex-shrink-0" />
-                                <p className="text-xl font-bold text-gray-800 dark:text-gray-100 truncate">{topic.title}</p>
-                            </li>
-                        ))}
+                        {todaysGoal.map(topic => {
+                            const isCompleted = topic.status === 'completed' || topic.status === 'advanced_completed';
+                            return (
+                                <li key={topic.id} className="flex items-center gap-3">
+                                    {isCompleted ? (
+                                        <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" />
+                                    ) : (
+                                        <Circle className="h-5 w-5 text-muted-foreground/50 flex-shrink-0" />
+                                    )}
+                                    <p className="text-xl font-bold text-gray-800 dark:text-gray-100 truncate">{topic.title}</p>
+                                </li>
+                            );
+                        })}
+                        {/* --- END OF UPDATE --- */}
                     </ul>
                 ) : (
                     <p className="text-xl font-bold text-gray-800 dark:text-gray-100">

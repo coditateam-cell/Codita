@@ -135,15 +135,20 @@ export default function DailyGoalClientPage({
             Your Month at a Glance
         </h2>
         <Card>
-            <CardContent className="p-0">
-                <Calendar
-                    mode="single"
-                    className="p-3 w-full"
-                    modifiers={modifiers}
-                    modifiersClassNames={{ completed: 'bg-green-200 dark:bg-green-800 rounded-full' }}
-                />
-            </CardContent>
-        </Card>
+  <CardContent className="p-0">
+    <div className="block w-full overflow-hidden">
+      <Calendar
+        mode="single"
+        className="p-3 w-full"
+        modifiers={modifiers}
+        modifiersClassNames={{
+          completed: 'bg-green-200 dark:bg-green-800 rounded-full',
+        }}
+      />
+    </div>
+  </CardContent>
+</Card>
+
       </div>
     </div>
   );

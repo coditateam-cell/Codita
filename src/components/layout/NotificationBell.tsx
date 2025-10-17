@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/popover';
 import { createClient } from '@/lib/supabase/client';
 import { formatDistanceToNow } from 'date-fns';
+import { toast } from 'sonner';
 
 type Notification = {
   id: number;
@@ -43,7 +44,6 @@ export default function NotificationBell() {
 
     fetchNotifications();
 
-    // Set up real-time subscription
     const supabase = createClient();
     const channel = supabase
       .channel('notifications')
@@ -51,13 +51,21 @@ export default function NotificationBell() {
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications' },
         (payload) => {
-          // Add the new notification to the top of the list
-          setNotifications((prev) => [payload.new as Notification, ...prev]);
+          const newNotification = payload.new as Notification;
+          
+          // 2. Add the new notification to the top of the list
+          setNotifications((prev) => [newNotification, ...prev]);
+
+          // 3. --- THIS IS THE FIX ---
+          // Show a toast message for the new notification
+          toast.success(newNotification.title, {
+            description: newNotification.body,
+          });
+          // --- END OF FIX ---
         }
       )
       .subscribe();
 
-    // Cleanup subscription on component unmount
     return () => {
       supabase.removeChannel(channel);
     };

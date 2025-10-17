@@ -1,4 +1,4 @@
-// src/app/auth/callback/route.ts (Corrected)
+// src/app/auth/callback/route.ts
 import { createServer } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
@@ -13,8 +13,7 @@ export async function GET(request: Request) {
     const { data: { session }, error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error && session) {
-      // --- THE FIX IS HERE ---
-      const cookieStore = await cookies(); // Added 'await'
+      const cookieStore = await cookies(); 
       const refCode = cookieStore.get('referral_code')?.value;
 
       if (refCode) {
@@ -25,16 +24,31 @@ export async function GET(request: Request) {
           .single();
 
         if (referrer) {
+          // Update the new user's profile
           await supabase
             .from('profiles')
             .update({ referred_by: referrer.id })
             .eq('id', session.user.id);
+
+          // --- THIS IS THE FIX ---
+          // Award 50 XP to the person who referred them
+          await supabase.rpc('award_xp', {
+            p_user_id: referrer.id, // The ID of the person who owns the referral code
+            p_amount: 50,
+            p_description: `Referred new user ${session.user.email || session.user.id}`
+          });
+
+          await supabase.from('notifications').insert({
+            user_id: referrer.id, // The ID of the referrer
+            title: 'Referral Successful! +50 XP 🎉',
+            body: `Your friend (${session.user.email || 'a new user'}) has joined Codita!`,
+            link_href: '/leaderboard'
+          });
+          // --- END OF FIX ---
         }
 
-        // The .delete() method now works on the resolved cookieStore
         cookieStore.delete('referral_code');
       }
-      // --- END OF FIX ---
       
       return NextResponse.redirect(`${origin}${next}`);
     }

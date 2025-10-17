@@ -1,14 +1,14 @@
-// src/app/(dashboard)/progress/page.tsx (Defensive Fix)
+// src/app/(app)/(dashboard)/progress/page.tsx (Fixed)
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import ProgressClientPage from "@/components/dashboard/ProgressClientPage";
-import { format, startOfWeek, subWeeks } from 'date-fns';
 
 export const dynamic = 'force-dynamic';
 
-type WeeklyActivity = {
-  week_start: string;
-  total_hours: number;
+// 1. Define our new data type
+type DailyActivity = {
+  name: string;
+  hours: number;
 };
 
 // calculateCurrentLevel function remains the same...
@@ -38,25 +38,27 @@ export default async function ProgressOverviewPage({ searchParams }: { searchPar
     totalTopicsResult,
     completedTopicsResult,
     questionsAttemptedResult,
-    weeklyActivityResult,
+    dailyActivityResult, // 2. Changed variable name
     avgScoreResult
   ] = await Promise.all([
     supabase.from('profiles').select('knowledge_level').eq('id', user.id).single(),
     supabase.from('user_roadmap_topics').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
     supabase.from('user_topic_progress').select('*', { count: 'exact', head: true }).eq('user_id', user.id).not('level', 'is', null),
     supabase.from('user_question_attempts').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-    supabase.rpc('get_weekly_activity', { p_user_id: user.id, p_week_offset: weekOffset }),
+    // 3. Call the new SQL function
+    supabase.rpc('get_daily_activity_for_week', { p_user_id: user.id, p_week_offset: weekOffset }),
     supabase.rpc('get_average_test_score', { p_user_id: user.id })
   ]);
 
-  // ... (error handling remains the same)
+  // 4. Update error handling
   const { data: profileData, error: profileError } = profileResult;
   const { count: totalTopics, error: totalError } = totalTopicsResult;
   const { count: completedTopics, error: completedError } = completedTopicsResult;
   const { count: questionsAttempted, error: attemptsError } = questionsAttemptedResult;
-  const { data: weeklyActivityData, error: activityError } = weeklyActivityResult;
+  const { data: dailyActivityData, error: activityError } = dailyActivityResult; // Renamed
   const { data: averageScore, error: avgScoreError } = avgScoreResult;
 
+  // THIS IS THE LINE THAT CAUSED THE ERROR, IT WILL NOW BE FIXED
   if (profileError || totalError || completedError || attemptsError || activityError || avgScoreError) {
     console.error({ profileError, totalError, completedError, attemptsError, activityError, avgScoreError });
     return <p className="p-4 text-red-500">Could not load your progress.</p>;
@@ -70,22 +72,11 @@ export default async function ProgressOverviewPage({ searchParams }: { searchPar
     { name: 'Remaining', value: totalTopicsCount - completedTopicsCount },
   ];
 
-  const now = subWeeks(new Date(), weekOffset * 4);
-  const weeklyDataMap = new Map((weeklyActivityData as WeeklyActivity[] || []).map(w => [w.week_start, w.total_hours]));
-  
-  const timeSpentData = Array.from({ length: 4 }).map((_, i) => {
-      const weekStartDate = startOfWeek(subWeeks(now, 3 - i), { weekStartsOn: 1 });
-      const weekStartString = format(weekStartDate, 'yyyy-MM-dd');
-      const hours = Number(weeklyDataMap.get(weekStartString) || 0);
-      
-      return {
-          name: format(weekStartDate, "MMM d"),
-          // --- THIS IS THE FIX ---
-          // Ensure hours are never negative before passing to the chart
-          hours: Math.max(0, parseFloat(hours.toFixed(2))),
-          // --- END OF FIX ---
-      };
-  });
+  // 5. This logic is now much simpler. The SQL function does all the work.
+  const timeSpentData = (dailyActivityData as DailyActivity[] || []).map(day => ({
+    ...day,
+    hours: Math.max(0, parseFloat(Number(day.hours).toFixed(2))) // Ensure no negative hours
+  }));
   
   const currentLevel = calculateCurrentLevel(profileData?.knowledge_level, completedTopicsCount, totalTopicsCount);
 
@@ -98,7 +89,7 @@ export default async function ProgressOverviewPage({ searchParams }: { searchPar
   return (
     <ProgressClientPage
       progressData={progressData}
-      timeSpentData={timeSpentData}
+      timeSpentData={timeSpentData} // Pass the new 7-day array
       stats={stats}
       totalTopics={totalTopicsCount}
       completedTopics={completedTopicsCount}

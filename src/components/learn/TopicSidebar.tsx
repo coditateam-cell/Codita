@@ -17,7 +17,14 @@ interface TopicSidebarProps {
 export default function TopicSidebar({ groupedTopics, userProgress }: TopicSidebarProps) {
   const pathname = usePathname();
   const [openCategory, setOpenCategory] = useState<string | null>(null);
-  const completedTopics = new Set(userProgress.map(p => p.topic_id));
+  // --- THIS IS THE FIX ---
+  // Only count a topic as "completed" if its level is explicitly set.
+  const completedTopics = new Set(
+    userProgress
+      .filter(p => p.level === 'completed' || p.level === 'advanced_completed')
+      .map(p => p.topic_id)
+  );
+  // --- END OF FIX ---
 
   const handleToggleCategory = (category: string) => {
     setOpenCategory(openCategory === category ? null : category);

@@ -19,7 +19,14 @@ type Question = { id: string; question_type: 'theory' | 'coding'; question_text:
 type TopicProgress = { assignment_completed?: boolean; level?: string | null; };
 type TestResult = { question: Question; userAnswer: string; isCorrect: boolean; };
 type TestType = 'assignment' | 'basic' | 'advanced';
-type TestReport = { score: number; timeTaken: number; xpAwarded: number; passed: boolean; results: TestResult[]; };
+type TestReport = {
+  score: number;
+  timeTaken: number;
+  xpAwarded: number;
+  passed: boolean;
+  results: TestResult[];
+  dailyGoalCompleted?: boolean; // Add this optional property
+};
 
 interface TopicActionsProps {
   topic: { id: string; title: string; has_assignment: boolean; has_test: boolean; };
@@ -36,9 +43,23 @@ const formatTime = (seconds: number) => {
     return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 
+// ...
 function ReviewCodeBlock({ result }: { result: TestResult }) {
+    const isCorrect = result.isCorrect;
     return (
         <div className="space-y-6">
+            {/* --- ADD THIS SECTION --- */}
+            <div
+              className={`flex items-start gap-3 rounded-lg p-4 text-sm
+                ${isCorrect ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'} `}
+            >
+              {isCorrect ? <CheckCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-green-600" /> : <XCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-red-600" />}
+              <div>
+                <p className="font-bold text-base">{isCorrect ? 'Correct!' : 'Incorrect.'}</p>
+              </div>
+            </div>
+            {/* --- END OF ADDED SECTION --- */}
+
             <p className="font-medium whitespace-pre-wrap">{result.question.question_text}</p>
             <div>
                 <p className="text-sm font-semibold text-red-600 mb-2">Your Submission:</p>
@@ -65,6 +86,7 @@ function ReviewCodeBlock({ result }: { result: TestResult }) {
         </div>
     )
 }
+// ...
 
 export default function TopicActions({ topic, topicId, assignmentQuestions, testQuestions, advancedTestQuestions, topicProgress }: TopicActionsProps) {
   const router = useRouter();
@@ -305,6 +327,14 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
                       <Award /> +{testReport.xpAwarded} XP Awarded!
                     </motion.div>
                   )}
+
+                  {/* --- 3. ADD THIS NEW BLOCK --- */}
+                  {testReport.dailyGoalCompleted && (
+                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="flex items-center justify-center gap-2 text-green-500 font-semibold text-lg">
+                      <CheckCircle /> Daily Goal Complete! +5 XP
+                    </motion.div>
+                  )}
+                  
                 </DialogHeader>
                 <DialogFooter className="justify-center border-t pt-4">
                   {!testReport.passed && activeModal !== 'assignment' && (
