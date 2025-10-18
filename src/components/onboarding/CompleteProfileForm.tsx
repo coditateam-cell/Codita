@@ -18,7 +18,7 @@ const universityOptions = [
     'LDRP Institute of Technology and Research', 'Ahmedabad Institute of Technology',
     'Pandit Deendayal Energy University', 'Ahmedabad University', 'DA-IICT',
     'Dharmsinh Desai University', 'L.D.College Of Engineering', 'Parul University',
-    'Other'
+    'Vishwakarma Government Engineering College'
 ];
 
 export default function CompleteProfileForm() {

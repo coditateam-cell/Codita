@@ -148,23 +148,19 @@ export default function TopicPageClient({
               )}
             </div>
             
-            <div className="mt-12 p-6 rounded-lg bg-muted/50 border">
-                <h3 className="font-bold text-lg mb-2">Key Takeaways</h3>
-                <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
-                    <li>This is a placeholder for key summary points.</li>
-                    <li>You learned about variables and how to name them.</li>
-                    <li>You saw examples of different data types in Python.</li>
-                </ul>
-            </div>
-            
-            <TopicActions 
-              topic={topic}
-              topicId={topic.id} 
-              assignmentQuestions={assignmentQuestions ?? []}
-              testQuestions={testQuestions ?? []}
-              advancedTestQuestions={advancedTestQuestions ?? []}
-              topicProgress={topicProgress} 
-            />
+          {/* --- ADD CONDITIONAL RENDERING HERE --- */}
+            {(topic.has_assignment || topic.has_test) && (
+              <TopicActions
+                topic={topic}
+                topicId={topic.id}
+                assignmentQuestions={assignmentQuestions ?? []}
+                testQuestions={testQuestions ?? []}
+                advancedTestQuestions={advancedTestQuestions ?? []}
+                topicProgress={topicProgress}
+              />
+            )}
+            {/* --- END OF CONDITIONAL RENDERING --- */}
+          
       
             {nextTopic && (
               <div className="mt-12 text-center border-t pt-8">

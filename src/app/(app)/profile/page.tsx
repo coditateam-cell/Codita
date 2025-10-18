@@ -119,8 +119,8 @@ export default function ProfilePage() {
             <CardContent className="space-y-6">
                 <div className="flex items-center gap-6">
                     <Avatar className="w-24 h-24"><AvatarImage src={profile.avatar_url} key={profile.avatar_url} /><AvatarFallback className="text-3xl">{fallbackName}</AvatarFallback></Avatar>
-                    <input type="file" ref={avatarInputRef} onChange={handleAvatarSelect} className="hidden" accept="image/png, image/jpeg" />
-                    <Button variant="outline" onClick={() => avatarInputRef.current?.click()} disabled={isUploading}>{isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>} Change Photo</Button>
+                      {/* <input type="file" ref={avatarInputRef} onChange={handleAvatarSelect} className="hidden" accept="image/png, image/jpeg" /> */}
+                      {/* <Button variant="outline" onClick={() => avatarInputRef.current?.click()} disabled={isUploading}>{isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>} Change Photo</Button> */}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2"><Label htmlFor="fullName">Full Name</Label><Input id="fullName" value={profile.full_name || ''} onChange={(e) => handleFieldChange('full_name', e.target.value)} /></div>
@@ -142,7 +142,7 @@ export default function ProfilePage() {
             </CardContent>
         </Card>
 
-        <Card className="border-destructive">
+        { /* <Card className="border-destructive">
             <CardHeader><CardTitle className="text-destructive">Danger Zone</CardTitle></CardHeader>
             <CardContent>
                 <div className="flex justify-between items-center">
@@ -156,7 +156,7 @@ export default function ProfilePage() {
                     </AlertDialog>
                 </div>
             </CardContent>
-        </Card>
+        </Card> */}
 
         <div className="flex justify-end pt-4 border-t">
             <Button onClick={handleSaveChanges} disabled={!isProfileChanged || isSaving}>{isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save Changes</Button>
