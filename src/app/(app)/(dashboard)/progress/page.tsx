@@ -1,14 +1,14 @@
-// src/app/(app)/(dashboard)/progress/page.tsx (Fixed)
+// src/app/(app)/(dashboard)/progress/page.tsx (Updated for Score %)
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import ProgressClientPage from "@/components/dashboard/ProgressClientPage";
 
 export const dynamic = 'force-dynamic';
 
-// 1. Define our new data type
-type DailyActivity = {
+// Define the new data type for activity score percentage
+type DailyScorePercent = {
   name: string;
-  hours: number;
+  score: number; // Represents percentage (0-100)
 };
 
 // calculateCurrentLevel function remains the same...
@@ -33,37 +33,38 @@ export default async function ProgressOverviewPage({ searchParams }: { searchPar
 
   const weekOffset = parseInt(searchParams.weekOffset || '0', 10);
 
+  // Fetch all data, calling the NEW score percentage function
   const [
     profileResult,
     totalTopicsResult,
     completedTopicsResult,
     questionsAttemptedResult,
-    dailyActivityResult, // 2. Changed variable name
+    activityScoreResult, // Result from the new function
     avgScoreResult
   ] = await Promise.all([
     supabase.from('profiles').select('knowledge_level').eq('id', user.id).single(),
     supabase.from('user_roadmap_topics').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
     supabase.from('user_topic_progress').select('*', { count: 'exact', head: true }).eq('user_id', user.id).not('level', 'is', null),
     supabase.from('user_question_attempts').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-    // 3. Call the new SQL function
-    supabase.rpc('get_daily_activity_for_week', { p_user_id: user.id, p_week_offset: weekOffset }),
+    // Call the new SQL function get_daily_activity_score_percent
+    supabase.rpc('get_daily_activity_score_percent', { p_user_id: user.id, p_week_offset: weekOffset }),
     supabase.rpc('get_average_test_score', { p_user_id: user.id })
   ]);
 
-  // 4. Update error handling
+  // Error handling remains the same
   const { data: profileData, error: profileError } = profileResult;
   const { count: totalTopics, error: totalError } = totalTopicsResult;
   const { count: completedTopics, error: completedError } = completedTopicsResult;
   const { count: questionsAttempted, error: attemptsError } = questionsAttemptedResult;
-  const { data: dailyActivityData, error: activityError } = dailyActivityResult; // Renamed
+  const { data: activityScoreData, error: activityError } = activityScoreResult;
   const { data: averageScore, error: avgScoreError } = avgScoreResult;
 
-  // THIS IS THE LINE THAT CAUSED THE ERROR, IT WILL NOW BE FIXED
   if (profileError || totalError || completedError || attemptsError || activityError || avgScoreError) {
-    console.error({ profileError, totalError, completedError, attemptsError, activityError, avgScoreError });
+    console.error("Error fetching progress data:", { profileError, totalError, completedError, attemptsError, activityError, avgScoreError });
     return <p className="p-4 text-red-500">Could not load your progress.</p>;
   }
-  
+
+  // Process data (remains mostly the same)
   const totalTopicsCount = totalTopics ?? 0;
   const completedTopicsCount = completedTopics ?? 0;
 
@@ -72,12 +73,9 @@ export default async function ProgressOverviewPage({ searchParams }: { searchPar
     { name: 'Remaining', value: totalTopicsCount - completedTopicsCount },
   ];
 
-  // 5. This logic is now much simpler. The SQL function does all the work.
-  const timeSpentData = (dailyActivityData as DailyActivity[] || []).map(day => ({
-    ...day,
-    hours: Math.max(0, parseFloat(Number(day.hours).toFixed(2))) // Ensure no negative hours
-  }));
-  
+  // Cast the data from the new function
+  const dailyScoreData = (activityScoreData as DailyScorePercent[] || []);
+
   const currentLevel = calculateCurrentLevel(profileData?.knowledge_level, completedTopicsCount, totalTopicsCount);
 
   const stats = {
@@ -86,10 +84,11 @@ export default async function ProgressOverviewPage({ searchParams }: { searchPar
     currentLevel: currentLevel,
   };
 
+  // Pass the new score data to the client component
   return (
     <ProgressClientPage
       progressData={progressData}
-      timeSpentData={timeSpentData} // Pass the new 7-day array
+      dailyScoreData={dailyScoreData} // <-- CORRECT NAME
       stats={stats}
       totalTopics={totalTopicsCount}
       completedTopics={completedTopicsCount}

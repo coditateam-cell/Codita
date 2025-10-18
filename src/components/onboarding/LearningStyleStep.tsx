@@ -30,7 +30,7 @@ const styleOptions = [
 export default function LearningStyleStep({ onSelect }: Props) {
   return (
     <div>
-      <h2 className="text-2xl font-bold mb-4">How do you prefer to learn?</h2>
+      <h2 className="text-2xl font-bold mb-4 text-center">How do you prefer to learn?</h2>
       <div className="grid grid-cols-1 gap-4">
         {styleOptions.map((option) => (
           <button

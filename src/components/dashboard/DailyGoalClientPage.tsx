@@ -1,9 +1,9 @@
-// src/components/dashboard/DailyGoalClientPage.tsx (Upgraded)
+// src/components/dashboard/DailyGoalClientPage.tsx (Corrected - No calendar, no incorrect useMemo)
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar as CalendarIcon, CheckCircle2, Circle, XCircle, Target, Trophy, TrendingUp } from "lucide-react";
-import { Calendar } from "@/components/ui/calendar";
+import { CheckCircle2, Circle, XCircle, Target, Trophy, TrendingUp } from "lucide-react"; // Removed CalendarIcon
+// Removed Calendar import
 import { format, parseISO } from 'date-fns';
 import Link from "next/link";
 
@@ -18,20 +18,21 @@ interface DailyGoalClientPageProps {
   tomorrowsGoal: Goal;
   streak: number;
   schedule: Schedule;
-  dailyProgress: DailyProgress[];
+  dailyProgress: DailyProgress[]; // Still needed for modifiers if calendar were present
 }
 
-// A small component to render a list of topics without overflowing
+// GoalTopicList component remains the same...
 const GoalTopicList = ({ topics }: { topics: Topic[] }) => {
+    // ... (content of GoalTopicList)
     if (topics.length === 0) {
-        return <p className="text-lg font-medium text-gray-500 dark:text-gray-400">Nothing scheduled for today!</p>;
+        return <p className="text-lg font-medium text-gray-500 dark:text-gray-400">Nothing scheduled!</p>;
     }
 
     return (
         <ul className="space-y-2">
             {topics.map(topic => (
                 <li key={topic.id} className="flex items-center gap-3">
-                    {topic.status === 'completed' 
+                    {topic.status === 'completed'
                         ? <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" />
                         : <Circle className="h-5 w-5 text-muted-foreground/50 flex-shrink-0" />
                     }
@@ -44,23 +45,27 @@ const GoalTopicList = ({ topics }: { topics: Topic[] }) => {
     );
 };
 
+
 export default function DailyGoalClientPage({
   todaysGoal,
   yesterdaysGoal,
   tomorrowsGoal,
   streak,
   schedule,
-  dailyProgress
+  dailyProgress // Prop remains for potential future use or if other logic depends on it
 }: DailyGoalClientPageProps) {
-  
+
+  // Modifiers related to the calendar can be kept or removed; they aren't used currently.
   const completedDays = new Set(dailyProgress.filter(p => p.completed).map(p => p.log_date));
   const modifiers = {
     completed: (date: Date) => completedDays.has(format(date, 'yyyy-MM-dd'))
   };
 
+  // !!! REMOVED the incorrect useMemo hook for hasActivity !!!
+
   return (
     <div className="p-6 lg:p-8 flex flex-col gap-8">
-      {/* Top Section */}
+      {/* Top Section (Yesterday & Today) */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardHeader>
@@ -92,7 +97,7 @@ export default function DailyGoalClientPage({
         </Card>
       </div>
 
-      {/* --- NEW SCHEDULE & STREAK SECTION --- */}
+      {/* Schedule, Streak & Tomorrow Section */}
       <div className="grid gap-6 md:grid-cols-3">
         <Card>
           <CardHeader>
@@ -128,28 +133,8 @@ export default function DailyGoalClientPage({
         </Card>
       </div>
 
-      {/* Calendar View */}
-      <div>
-        <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
-            <CalendarIcon className="h-6 w-6" />
-            Your Month at a Glance
-        </h2>
-        <Card>
-  <CardContent className="p-0">
-    <div className="block w-full overflow-hidden">
-      <Calendar
-        mode="single"
-        className="p-3 w-full"
-        modifiers={modifiers}
-        modifiersClassNames={{
-          completed: 'bg-green-200 dark:bg-green-800 rounded-full',
-        }}
-      />
-    </div>
-  </CardContent>
-</Card>
-
-      </div>
+      {/* Calendar View (Removed) */}
+      {/* The section previously containing the calendar is now gone */}
     </div>
   );
 }

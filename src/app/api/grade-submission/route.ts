@@ -14,60 +14,79 @@ type DailyGoalTopic = {
 };
 
 // --- HELPER FUNCTION ---
-async function checkAndAwardDailyGoal(supabase: any, user: any, topicId: string) {
+async function checkAndAwardDailyGoal(supabase: any, user: any, completedTopicId: string) {
   try {
     const today = new Date().toISOString().split('T')[0];
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayString = yesterday.toISOString().split('T')[0];
 
-    const { data: dailyGoalTopics, error: goalError } = await supabase
+    // Get all topics scheduled for today OR unfinished topics from yesterday
+    const { data: relevantRoadmapItems, error: goalError } = await supabase
       .from('user_roadmap_topics')
-      .select('topic_id, status')
+      .select('topic_id, status, scheduled_for')
       .eq('user_id', user.id)
       .in('scheduled_for', [today, yesterdayString]);
 
     if (goalError) throw goalError;
 
-    // --- 2. APPLY THE TYPE TO 't' ---
-    const relevantTopics = (dailyGoalTopics || []).filter((t: DailyGoalTopic) => 
-      t.status !== 'completed' || t.topic_id === topicId
+    // Filter to find topics relevant to today's goal completion check
+    const topicsToCheck = (relevantRoadmapItems || []).filter((t: any) =>
+        (t.scheduled_for === today) || (t.scheduled_for === yesterdayString && t.status !== 'completed')
     );
 
-    if (relevantTopics.length === 0) {
-      return false;
+    if (topicsToCheck.length === 0) {
+      console.log(`[Daily Goal Check] No relevant topics found for today (${today}) or unfinished from yesterday for user ${user.id}.`);
+      return false; // No topics scheduled or relevant for today's goal check
     }
 
-    // --- 3. APPLY THE TYPE TO 't' HERE AS WELL ---
-    const allDailyTopicsCompleted = relevantTopics.every((t: DailyGoalTopic) => 
-      t.status === 'completed' || t.topic_id === topicId
+    // Check if ALL relevant topics are now completed (including the one just passed)
+    const allDailyTopicsNowCompleted = topicsToCheck.every((t: any) =>
+      t.status === 'completed' || t.topic_id === completedTopicId
     );
 
-    if (allDailyTopicsCompleted) {
-      // ... (rest of the function is correct)
+    if (allDailyTopicsNowCompleted) {
+      console.log(`[Daily Goal Check] All relevant topics for ${today} (or carried over) completed for user ${user.id}.`);
+
+      // Check if the goal for TODAY has already been marked as completed and awarded
       const { data: dailyProgress, error: progressError } = await supabase
         .from('daily_progress')
         .select('completed')
         .eq('user_id', user.id)
         .eq('log_date', today)
         .single();
-      
+
+      // Ignore 'PGRST116' which means no row found (goal not completed yet)
       if (progressError && progressError.code !== 'PGRST116') {
         throw progressError;
       }
 
+      // If goal not already completed today
       if (!dailyProgress || !dailyProgress.completed) {
-        await supabase.rpc('award_xp', { p_user_id: user.id, p_amount: 5, p_description: "Daily Goal Completed!" });
+        // --- Calculate Dynamic XP ---
+        // Count ONLY the topics scheduled specifically for TODAY
+        const topicsScheduledTodayCount = relevantRoadmapItems.filter((t: any) => t.scheduled_for === today).length;
+        const dynamicXpAmount = Math.max(5, topicsScheduledTodayCount * 5); // Minimum 5 XP even if 0 topics today? Or just `topicsScheduledTodayCount * 5`? Let's ensure at least 5 for now.
+        // --- End Calculate Dynamic XP ---
+
+        console.log(`[Daily Goal Check] Awarding ${dynamicXpAmount} XP for completing daily goal (${topicsScheduledTodayCount} topics scheduled today) for user ${user.id}.`);
+
+        // Award dynamic XP and update progress/streak
+        await supabase.rpc('award_xp', { p_user_id: user.id, p_amount: dynamicXpAmount, p_description: "Daily Goal Completed!" });
         await supabase.rpc('update_daily_progress_and_streak', { p_user_id: user.id });
         await supabase.from('daily_progress').upsert({ user_id: user.id, log_date: today, completed: true });
-        
-        return true; 
+
+        return true; // Indicate that the daily goal XP was awarded
+      } else {
+        console.log(`[Daily Goal Check] Daily goal for ${today} already completed for user ${user.id}. No XP awarded.`);
       }
+    } else {
+         console.log(`[Daily Goal Check] Not all relevant topics completed yet for ${today} for user ${user.id}.`);
     }
-    return false;
+    return false; // Daily goal not completed or already awarded
   } catch (error) {
     console.error("Error in checkAndAwardDailyGoal:", error);
-    return false;
+    return false; // Return false on error
   }
 }
 // --- END OF HELPER FUNCTION ---

@@ -1,4 +1,4 @@
-// src/components/onboarding/CompleteProfileForm.tsx
+// src/components/onboarding/CompleteProfileForm.tsx (Corrected Centering)
 'use client';
 
 import { useState } from 'react';
@@ -11,20 +11,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
+import Image from 'next/image';
 
-// A placeholder list of universities. You can replace this with your actual list.
 const universityOptions = [
-    'None',
-    'Gujarat Technological University',
-    'Nirma University',
-    'LDRP Institute of Technology and Research',
-    'Ahmedabad Institute of Technology',
-    'Pandit Deendayal Energy University',
-    'Ahmedabad University',
-    'DA-IICT',
-    'Dharmsinh Desai University',
-    'L.D.College Of Engineering',
-    'Parul University',
+    'None', 'Gujarat Technological University', 'Nirma University',
+    'LDRP Institute of Technology and Research', 'Ahmedabad Institute of Technology',
+    'Pandit Deendayal Energy University', 'Ahmedabad University', 'DA-IICT',
+    'Dharmsinh Desai University', 'L.D.College Of Engineering', 'Parul University',
     'Other'
 ];
 
@@ -52,26 +45,28 @@ export default function CompleteProfileForm() {
 
         if (response.ok) {
             toast.success("Profile created! Let's personalize your learning path.");
-            // Refresh the page. The logic on the dashboard page will now see the completed profile
-            // and automatically move the user to the next onboarding step.
             router.push('/onboarding');
         } else {
             toast.error(data.error || "An error occurred.");
         }
-        
+
         setIsLoading(false);
     };
 
+    // --- REMOVED the outer <main> tag and redundant <motion.div> ---
     return (
-        <main className="flex min-h-screen items-center justify-center mx-auto w-full px-4">
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, ease: 'easeOut' }}
-                className="w-full max-w-md"
-            ></motion.div>
-            <Card className="w-full max-w-md">
+        
+        <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: 'easeOut' }}
+            className="w-full max-w-md" // Keep width constraint
+        >
+            <Card className="w-full shadow-xl bg-white/90  dark:bg-gray-900"> {/* Card is now the top-level element */}
                 <CardHeader>
+
+                    
+                    
                     <CardTitle className="text-2xl">Welcome to Codita!</CardTitle>
                     <CardDescription>Just one more step to get started. Let's create your profile.</CardDescription>
                 </CardHeader>
@@ -79,12 +74,12 @@ export default function CompleteProfileForm() {
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="space-y-2">
                             <Label htmlFor="username">Username</Label>
-                            <Input 
-                                id="username" 
-                                placeholder="e.g., code_master_007" 
+                            <Input
+                                id="username"
+                                placeholder="e.g., code_master_007"
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
-                                required 
+                                required
                                 minLength={3}
                             />
                             <p className="text-xs text-muted-foreground">This will be your unique public name on Codita.</p>
@@ -109,6 +104,7 @@ export default function CompleteProfileForm() {
                     </form>
                 </CardContent>
             </Card>
-        </main>
+        </motion.div>
     );
+    // --- END OF CHANGES ---
 }

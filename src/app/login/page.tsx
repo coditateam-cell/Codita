@@ -43,8 +43,8 @@ export default function LoginPage() {
 
                 <div className="relative z-10">
                     <Link href="/" className="flex items-center gap-2 font-bold text-xl">
-                        <Image src="/logo.png" alt="Codita Logo" width={32} height={32} className="rounded-lg" />
-                        <span>Codita</span>
+                        <Image src="/logo.png" alt="Codita Logo" width={50} height={50} className="rounded-lg" />
+                        <span className='text-5xl'>Codita</span>
                     </Link>
                 </div>
                 <div className="relative z-10">

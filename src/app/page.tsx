@@ -29,8 +29,8 @@ function LandingHeader() {
     return (
         <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between p-4 bg-background/80 backdrop-blur-sm">
             <Link href="/" className="flex items-center gap-2 font-bold text-xl">
-                <Image src="/logo.png" alt="Codita Logo" width={32} height={32} className="rounded-lg" />
-                <span>Codita</span>
+                <Image src="/logo.png" alt="Codita Logo" width={40} height={40} className="rounded-lg" />
+                <span className="text-4xl">Codita</span>
             </Link>
             <div className="flex items-center gap-4">
                 <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">

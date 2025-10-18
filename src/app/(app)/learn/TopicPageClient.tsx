@@ -1,4 +1,4 @@
-// src/app/learn/TopicPageClient.tsx (Updated)
+// src/app/(app)/learn/TopicPageClient.tsx
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -60,14 +60,25 @@ export default function TopicPageClient({
     const checkSavedStatus = async () => {
         try {
             const response = await fetch(`/api/save?type=topics`);
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({})); // Attempt to get error details
+                throw new Error(errorData.error || `Failed to fetch saved status: ${response.status}`);
+            }
             const savedTopics = await response.json();
-            if (savedTopics.some((t: any) => t.id === topic.id)) {
+            if (Array.isArray(savedTopics) && savedTopics.some((t: any) => t.id === topic.id)) {
                 setIsSaved(true);
             } else {
+                // If it's not an array or doesn't contain the topic ID
                 setIsSaved(false);
+                // Optionally log if it wasn't an array but the request was okay
+                if (!Array.isArray(savedTopics)) {
+                    console.warn("Received non-array response from /api/save:", savedTopics);
+                }
             }
         } catch (error) {
-            console.error("Could not check saved status");
+            // This will now log more specific errors from the try block
+            console.error("Could not check saved status:", error);
+            setIsSaved(false); // Default to not saved on error
         }
     };
     checkSavedStatus();
