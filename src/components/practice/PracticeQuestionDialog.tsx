@@ -15,7 +15,7 @@ type Question = {
     difficulty: string;
     question_text: string;
     topic: { id: string, title: string } | null;
-    options: any;
+    options: { [key: string]: string } | null; // FIX: More specific type
     correct_answer: string;
     explanation: string;
     code_stub?: string | null;
@@ -80,10 +80,10 @@ export default function PracticeQuestionDialog({ question, isOpen, onOpenChange,
                 setUserOutput(data.output || '(No output)'); // <-- Store the actual output
                 result = output === question.correct_answer.trim();
 
-            } catch (error: any) {
-                toast.error(`Execution failed: ${error.message}`);
-                setIsChecking(false);
-                return;
+            } catch (error: unknown) { // FIX: Use unknown or Error
+            toast.error(`Execution failed: ${(error instanceof Error ? error.message : String(error))}`);
+            setIsChecking(false);
+            return;
             }
         }
         

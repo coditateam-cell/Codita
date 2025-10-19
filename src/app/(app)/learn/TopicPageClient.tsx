@@ -11,22 +11,45 @@ import TopicActions from '@/components/learn/TopicActions';
 import NotesEditor from '@/components/learn/NotesEditor';
 import { toast } from 'sonner';
 
+// FIX: Define Question type (consider moving to a types file if used elsewhere)
+export type Question = {
+  id: string;
+  question_type: 'theory' | 'coding';
+  question_text: string;
+  options: { [key: string]: string };
+  correct_answer: string;
+  explanation: string;
+  code_stub?: string | null;
+};
+
+// FIX: Define TopicProgress type
+type TopicProgress = {
+  assignment_completed?: boolean;
+  level?: 'completed' | 'advanced_completed' | null; // Be more specific if possible
+};
+
 type Topic = {
   id: string;
   title: string;
   has_assignment: boolean;
   has_test: boolean;
 };
-type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image' | 'task'; block_data: any; };
+type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image' | 'task'; block_data: Record<string, unknown>; };
 type NavTopic = { id: string; title: string; } | null;
+
+// FIX: Define type for saved topic item from API
+type SavedTopicItem = {
+  id: string;
+  // Add other properties if they exist
+};
 
 export interface TopicPageClientProps {
   topic: Topic;
   contentBlocks: ContentBlock[];
-  assignmentQuestions: any[];
-  testQuestions: any[];
-  advancedTestQuestions: any[];
-  topicProgress: any;
+  assignmentQuestions: Question[];
+  testQuestions: Question[];
+  advancedTestQuestions: Question[];
+  topicProgress: TopicProgress | null;
   previousTopic: NavTopic;
   nextTopic: NavTopic;
 }
@@ -65,7 +88,8 @@ export default function TopicPageClient({
                 throw new Error(errorData.error || `Failed to fetch saved status: ${response.status}`);
             }
             const savedTopics = await response.json();
-            if (Array.isArray(savedTopics) && savedTopics.some((t: any) => t.id === topic.id)) {
+            // FIX: Use SavedTopicItem type
+            if (Array.isArray(savedTopics) && savedTopics.some((t: SavedTopicItem) => t.id === topic.id)) {
                 setIsSaved(true);
             } else {
                 // If it's not an array or doesn't contain the topic ID
@@ -75,11 +99,10 @@ export default function TopicPageClient({
                     console.warn("Received non-array response from /api/save:", savedTopics);
                 }
             }
-        } catch (error) {
-            // This will now log more specific errors from the try block
-            console.error("Could not check saved status:", error);
-            setIsSaved(false); // Default to not saved on error
-        }
+        } catch (_error) { // FIX: Prefix unused error variable
+        console.error("Could not check saved status:", _error);
+        setIsSaved(false); // Default to not saved on error
+    }
     };
     checkSavedStatus();
 
@@ -97,7 +120,7 @@ export default function TopicPageClient({
         });
         if (!response.ok) throw new Error("Failed to update status");
         toast.success(originalIsSaved ? "Topic unsaved!" : "Topic saved!");
-    } catch (error) {
+    } catch (_error: unknown) { // FIX: Use unknown or Error
         toast.error("Something went wrong.");
         setIsSaved(originalIsSaved);
     }
@@ -138,7 +161,8 @@ export default function TopicPageClient({
           <div className="max-w-4xl mx-auto">
             <div className="prose dark:prose-invert max-w-none">
               {contentBlocks && contentBlocks.length > 0 ? (
-                  contentBlocks.map((block) => (
+                  // FIX: Use ContentBlock type in map
+                  contentBlocks.map((block: ContentBlock) => (
                       <ContentBlockRenderer key={block.id} block={block} />
                   ))
               ) : (
@@ -164,7 +188,7 @@ export default function TopicPageClient({
       
             {nextTopic && (
               <div className="mt-12 text-center border-t pt-8">
-                  <p className="text-sm text-muted-foreground mb-4">You're doing great! Ready for the next step?</p>
+                  <p className="text-sm text-muted-foreground mb-4">You&apos;re doing great! Ready for the next step?</p>
                   <Link href={`/learn/${nextTopic.id}`}>
                       <Button size="lg" variant="default">
                           Continue to: {nextTopic.title} <ArrowRight className="ml-2 h-4 w-4" />

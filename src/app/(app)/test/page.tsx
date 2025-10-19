@@ -53,7 +53,7 @@ export default function TestPage() {
             const response = await fetch('/api/topics');
             const data = await response.json();
             setAllTopics(data);
-        } catch (error) {
+        } catch {
             toast.error("Failed to load topics.");
         } finally {
             setIsLoading(false);
@@ -85,14 +85,16 @@ export default function TestPage() {
 
       if (data.length === 0) {
         toast.warning("No questions found for the selected criteria. Try broadening your search!");
+        setIsLoading(false);
         return;
       }
       
       setQuestions(data);
       setTestState('in_progress'); // Switch to the active test view
 
-    } catch (error: any) {
-      toast.error(error.message);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }

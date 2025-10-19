@@ -29,8 +29,8 @@ export default function InteractiveCodingQuestion({ questionText, initialCode, o
             const data = await response.json();
             if (!response.ok) throw new Error(data.error);
             setOutput(data.output);
-        } catch (error: any) {
-            setOutput(`Error: ${error.message}`);
+        } catch (error: unknown) {
+            setOutput(`Error: ${(error instanceof Error ? error.message : String(error))}`);
         } finally {
             setIsLoading(false);
         }

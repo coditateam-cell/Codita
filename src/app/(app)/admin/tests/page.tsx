@@ -34,7 +34,7 @@ export default async function ManageTestsPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>All Topics</CardTitle>
-                    <CardDescription>Click "Manage" to add or remove questions for a topic's tests.</CardDescription>
+                    <CardDescription>Click &quot;Manage&quot; to add or remove questions for a topic&apos;s tests.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-3">

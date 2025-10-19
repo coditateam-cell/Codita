@@ -12,7 +12,7 @@ import NotesEditor from '@/components/learn/NotesEditor';
 import PracticeQuestionDialog from '@/components/practice/PracticeQuestionDialog';
 
 // Type definitions
-type SavedQuestion = { id: string; question_text: string; topic: { id: string, title: string } | null; question_type: 'theory' | 'coding'; difficulty: string; options: any; correct_answer: string; explanation: string; code_stub?: string | null; };
+type SavedQuestion = { id: string; question_text: string; topic: { id: string, title: string } | null; question_type: 'theory' | 'coding'; difficulty: string; options: { [key: string]: string } | null; correct_answer: string; explanation: string; code_stub?: string | null; };
 type SavedTopic = { id: string; title: string; category: string; };
 type SavedNote = { topic_id: string; note_content: string; last_updated_at: string; topic: { id: string; title: string; } };
 
@@ -42,7 +42,7 @@ export default function SavedPage() {
         setSavedQuestions(questionsData);
         setSavedTopics(topicsData);
         setSavedNotes(notesData);
-    } catch (error) {
+    } catch {
         toast.error("Failed to load saved items.");
     } finally {
         setIsLoading(false);
@@ -58,7 +58,7 @@ export default function SavedPage() {
       });
       toast.success(`${type.charAt(0).toUpperCase() + type.slice(1)} unsaved!`);
       fetchSavedItems();
-    } catch (error) {
+    } catch {
       toast.error('Something went wrong.');
     }
   };
@@ -71,7 +71,7 @@ export default function SavedPage() {
       if (!response.ok) throw new Error("Failed to delete note.");
       toast.success("Note removed!");
       fetchSavedItems();
-    } catch (error) {
+    } catch {
       toast.error("Something went wrong while removing the note.");
     }
   };
@@ -83,7 +83,7 @@ export default function SavedPage() {
         <Card>
           <CardHeader>
             <CardTitle>Your Saved Items</CardTitle>
-            <CardDescription>Review questions, topics, and notes you've saved for later.</CardDescription>
+            <CardDescription>Review questions, topics, and notes you&apos;ve saved for later.</CardDescription>
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -100,7 +100,7 @@ export default function SavedPage() {
                   
                   <TabsContent value="questions" className="mt-4">
                       {savedQuestions.length === 0 ? (
-                          <p className="text-center text-muted-foreground p-8">You haven't saved any questions yet.</p>
+                          <p className="text-center text-muted-foreground p-8">You haven&apos;t saved any questions yet.</p>
                       ) : (
                           <div className="space-y-4">
                           {savedQuestions.map(question => (
@@ -120,7 +120,7 @@ export default function SavedPage() {
 
                   <TabsContent value="topics" className="mt-4">
                       {savedTopics.length === 0 ? (
-                          <p className="text-center text-muted-foreground p-8">You haven't saved any topics yet.</p>
+                          <p className="text-center text-muted-foreground p-8">You haven&apos;t saved any topics yet.</p>
                       ) : (
                           <div className="space-y-4">
                           {savedTopics.map(topic => (
@@ -140,7 +140,7 @@ export default function SavedPage() {
 
                   <TabsContent value="notes" className="mt-4">
                      {savedNotes.length === 0 ? (
-                          <p className="text-center text-muted-foreground p-8">You haven't saved any notes yet.</p>
+                          <p className="text-center text-muted-foreground p-8">You haven&apos;t saved any notes yet.</p>
                       ) : (
                           <div className="space-y-4">
                           {savedNotes.map(note => (

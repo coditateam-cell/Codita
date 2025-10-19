@@ -12,8 +12,21 @@ import PracticeQuestionDialog from '@/components/practice/PracticeQuestionDialog
 
 // Type definitions
 type Topic = { id: string; title: string; };
-type Question = { id: string; question_type: 'theory' | 'coding'; difficulty: string; question_text: string; topic: Topic | null; options: any; correct_answer: string; explanation: string; code_stub?: string | null; };
+// FIX: Define more specific types
+type Question = {
+  id: string;
+  question_type: 'theory' | 'coding';
+  difficulty: string;
+  question_text: string;
+  topic: Topic | null;
+  options: { [key: string]: string } | null; // Assuming options might be null for coding Qs
+  correct_answer: string;
+  explanation: string;
+  code_stub?: string | null;
+};
 type Attempt = { question_id: string; is_correct: boolean; };
+// FIX: Define type for saved question ID from API
+type SavedQuestionId = { id: string };
 
 export default function PracticePage() {
   const [allQuestions, setAllQuestions] = useState<Question[]>([]);
@@ -46,7 +59,7 @@ export default function PracticePage() {
       setAllQuestions(questionsData);
       setFilteredQuestions(questionsData);
       setTopics(topicsData);
-      setSavedQuestionIds(new Set(savedData.map((q: any) => q.id)));
+      setSavedQuestionIds(new Set(savedData.map((q: SavedQuestionId) => q.id)));
       setAttemptedQuestions(new Map(attemptsData.map((a: Attempt) => [a.question_id, a.is_correct])));
       setIsLoading(false);
     };
@@ -88,7 +101,7 @@ export default function PracticePage() {
       });
       if (!response.ok) throw new Error("API request failed");
       toast.success(isCurrentlySaved ? 'Question unsaved!' : 'Question saved!');
-    } catch (error) {
+    } catch {
       toast.error('Something went wrong.');
       setSavedQuestionIds(originalSavedIds); // Rollback on error
     }

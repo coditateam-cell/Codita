@@ -44,13 +44,14 @@ type QuestionFormData = z.infer<typeof questionSchema>;
 
 // Define types for the component's props
 type Topic = { id: string; title: string };
+type QuestionOptions = { a: string; b: string; c: string; d: string };
 type Question = {
     id: string;
     topic_id: string;
     question_type: 'theory' | 'coding';
     difficulty: 'easy' | 'medium' | 'hard' | 'god';
     question_text: string;
-    options: any;
+    options: QuestionOptions | null; // Allow null if options might not exist
     correct_answer: string;
     explanation?: string | null;
     code_stub?: string | null;
@@ -167,8 +168,8 @@ export default function QuestionForm({ topics, initialData }: QuestionFormProps)
           code_stub: '',
         });
       }
-    } catch (error: any) {
-      toast.error(`An error occurred: ${error.message}`);
+    } catch (error: unknown) { // FIX: Use unknown or Error
+      toast.error(`An error occurred: ${(error instanceof Error ? error.message : String(error))}`);
     } finally {
       setIsSaving(false);
     }

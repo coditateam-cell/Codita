@@ -27,6 +27,14 @@ type SearchResult = {
   href: string;
 };
 
+// FIX: Define type for items from the API
+type ApiSearchResultItem = {
+  id: string;
+  title: string;
+  type: 'topic' | 'question'; // Assuming API only returns these types
+  context: string;
+  // Add other properties returned by the API if necessary
+};
 // Static pages remain the same
 const staticPages: SearchResult[] = [
     { id: 'dashboard', type: 'page', title: 'Dashboard', context: 'Go to your main dashboard', href: '/' },
@@ -76,7 +84,7 @@ export default function GlobalSearch() {
       try {
         const response = await fetch(`/api/search?query=${query}`);
         const dbResults = await response.json();
-        const formattedResults: SearchResult[] = dbResults.map((item: any) => ({
+        const formattedResults: SearchResult[] = dbResults.map((item: ApiSearchResultItem) => ({
             ...item,
             href: item.type === 'topic' ? `/learn/${item.id}` : `/practice?q=${item.id}`
         }));

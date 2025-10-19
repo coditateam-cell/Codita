@@ -1,5 +1,5 @@
 // src/components/dashboard/UniversityRankingList.tsx
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
 import { Users, Trophy } from "lucide-react";
 
 type UniversityRank = {

@@ -15,7 +15,7 @@ const sidebarNavItems = [
 
 export default function DashboardSidebar() {
   const pathname = usePathname();
-  const dashboardRoutes = ['/dashboard', '/daily-goal', '/progress', '/roadmap', '/analytics'];
+  
 
   return (
     // FIX 1: Replaced `bg-white` with `bg-muted/30` for a theme-aware background

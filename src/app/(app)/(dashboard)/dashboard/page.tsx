@@ -2,9 +2,7 @@
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import DashboardClientPage from "@/components/dashboard/DashboardClientPage";
-import OnboardingWizard from '@/components/onboarding/OnboardingWizard';
-import CompleteProfileForm from "@/components/onboarding/CompleteProfileForm";
-import { Toaster } from "sonner";
+
 
 export const dynamic = 'force-dynamic';
 

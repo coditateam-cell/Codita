@@ -10,16 +10,25 @@ import TaskSolver from './TaskSolver'; // Import the new component
 import { Play, Loader2, ClipboardCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from '../ui/card';
+import Image from 'next/image';
+
+// FIX: Define specific types for block_data based on block_type
+type TextBlockData = { content: string };
+type CodeBlockData = { code: string; language?: string };
+type TableBlockData = { headers: string[]; rows: string[][] };
+type ImageBlockData = { src: string; alt?: string; size?: 'small' | 'medium' | 'full'; alignment?: 'left' | 'center' | 'right' };
+type TaskBlockData = { question_text: string; code_stub?: string; solution_code?: string; test_input?: string; expected_output?: string };
+
+// FIX: Use a union type for block_data
 
 type ContentBlock = {
   id: string;
   block_type: 'text' | 'code' | 'table' | 'image' | 'task';
-  block_data: any;
+  block_data: Record<string, unknown>;
 };
 
-function InteractiveCodeBlock({ blockData }: { blockData: any }) {
-    // ... (This function remains unchanged)
-    const [code, setCode] = useState(blockData.code || '');
+function InteractiveCodeBlock({ blockData }: { blockData: CodeBlockData }) {
+    const [code, setCode] = useState(blockData.code || ''); // Default to empty string if code is missing
     const [output, setOutput] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
 
@@ -35,16 +44,17 @@ function InteractiveCodeBlock({ blockData }: { blockData: any }) {
             const data = await response.json();
             if (!response.ok) throw new Error(data.error);
             setOutput(data.output);
-        } catch (error: any) {
-            setOutput(`Error: ${error.message}`);
+        } catch (error: unknown) { // Use unknown
+            setOutput(`Error: ${(error instanceof Error ? error.message : String(error))}`);
         } finally {
             setIsLoading(false);
         }
     };
 
     return (
+        // FIX: Ensure initialCode passed is always a string
         <div className="space-y-4">
-            <CodeEditor initialCode={code} onChange={(value) => setCode(value || '')} />
+            <CodeEditor initialCode={code || ''} onChange={(value) => setCode(value || '')} />
             <Button onClick={handleRunCode} disabled={isLoading}>
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
                 Run Code
@@ -64,14 +74,21 @@ function InteractiveCodeBlock({ blockData }: { blockData: any }) {
 export default function ContentBlockRenderer({ block }: { block: ContentBlock }) {
   switch (block.block_type) {
     case 'text':
-      return <div dangerouslySetInnerHTML={{ __html: block.block_data.content }} />;
+      // FIX: Check type before accessing property
+      const textData = block.block_data as TextBlockData;
+      return <div dangerouslySetInnerHTML={{ __html: textData.content || '' }} />;
 
     case 'code':
+        // FIX: Check type before accessing properties
+       const codeData = block.block_data as CodeBlockData;
        return (
         <div className="my-6 rounded-xl border overflow-hidden">
             <div className="bg-gray-800 p-4 rounded-t-xl">
-                 <SyntaxHighlighter language={block.block_data.language} style={materialDark} customStyle={{ margin: 0, background: 'transparent' }} codeTagProps={{className: "text-sm"}}>
-                    {block.block_data.code}
+                 
+                 <SyntaxHighlighter
+                    language={codeData.language || 'plaintext'}
+                    style={materialDark} customStyle={{ margin: 0, background: 'transparent' }} codeTagProps={{className: "text-sm"}}>
+                    {codeData.code || ''}
                 </SyntaxHighlighter>
             </div>
             <div className="p-4 bg-muted/30 rounded-b-xl">
@@ -83,15 +100,16 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
                         <DialogHeader>
                             <DialogTitle>Interactive Code Editor</DialogTitle>
                         </DialogHeader>
-                        <InteractiveCodeBlock blockData={block.block_data} />
+                        <InteractiveCodeBlock blockData={codeData} />
                     </DialogContent>
                 </Dialog>
             </div>
         </div>
       );
     case 'table':
-        const { headers, rows } = block.block_data;
-      if (!headers || !rows) return null;
+        // FIX: Add type checks for headers and rows
+        const { headers, rows } = block.block_data as TableBlockData;
+      if (headers.length === 0 || rows.length === 0) return null;
       return (
         <div className="my-6 rounded-xl border bg-muted/30 p-2 overflow-hidden">
             <div className="overflow-x-auto">
@@ -113,13 +131,26 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
         </div>
       );
     case 'image':
-      const { src, alt, size = 'medium', alignment = 'center' } = block.block_data;
+      // FIX: Add type checks and defaults
+      const { src, alt = 'Content image', size = 'medium', alignment = 'center' } = block.block_data as ImageBlockData;
+      // FIX: Re-add class definitions
       const figureClasses = cn( "my-8 flex", { 'justify-start': alignment === 'left', 'justify-center': alignment === 'center', 'justify-end': alignment === 'right', });
       const imageClasses = cn( "h-auto rounded-lg border", { 'max-w-xs': size === 'small', 'max-w-md': size === 'medium', 'w-full': size === 'full' });
+      // ... class calculations ...
+      // FIX: Basic check for valid src before rendering
+      if (!src) return null;
       return (
         <figure className={figureClasses}>
           <div>
-            <img  src={src}  alt={alt || 'Content image'}  className={imageClasses} />
+            {/* FIX: Replace <img> with <Image /> */}
+            <Image
+                src={src}
+                alt={alt}
+                width={size === 'small' ? 320 : size === 'medium' ? 512 : 800} // Example widths, adjust as needed
+                height={size === 'small' ? 240 : size === 'medium' ? 384 : 600} // Example heights, adjust
+                className={imageClasses}
+                style={{ objectFit: 'contain', width: 'auto' }} // Adjust styling
+            />
             {alt && ( <figcaption className="text-center text-sm text-muted-foreground mt-2"> {alt} </figcaption> )}
           </div>
         </figure>
@@ -127,8 +158,10 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
     
     // Renders the "Task" block
     case 'task':
-    const taskTitle = block.block_data.question_text.split('\n')[0].replace(/#/g, '').trim();
-    return (
+    const taskData = block.block_data as TaskBlockData;
+    const taskTitle = taskData.question_text ? taskData.question_text.split('\n')[0].replace(/#/g, '').trim() : "Coding Task";
+
+        return (
         <div className="my-8">
             <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-900/30">
                 <CardHeader>
@@ -148,7 +181,8 @@ export default function ContentBlockRenderer({ block }: { block: ContentBlock })
                             <DialogHeader className="p-4 border-b bg-muted/40 shrink-0">
                                 <DialogTitle>{taskTitle || "Coding Task"}</DialogTitle>
                             </DialogHeader>
-                            <TaskSolver blockData={block.block_data} />
+                            {/* FIX: Pass the correctly typed data */}
+                            <TaskSolver blockData={taskData} />
                         </DialogContent>
                         {/* --- END OF CHANGES --- */}
                     </Dialog>

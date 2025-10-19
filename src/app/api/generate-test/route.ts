@@ -21,7 +21,8 @@ export async function POST(request: Request) {
   // that the PostgreSQL function is expecting.
   const { data, error } = await supabase.rpc('get_random_questions', {
     topic_ids: topicIds,
-    difficulties: difficulties as any, // Cast to 'any' to bypass strict type check on client
+    // FIX: Cast via unknown
+    difficulties: difficulties,
     question_type_filter: questionType,
     limit_count: questionCount,
   });

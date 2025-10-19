@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  DialogFooter,
+  
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,8 +35,8 @@ export default function ReferralDialog({ children }: { children: React.ReactNode
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       setReferralCode(data.referralCode);
-    } catch (error: any) {
-      toast.error(error.message || "Could not load your referral link.");
+    } catch (error: unknown) {
+      toast.error((error instanceof Error ? error.message : String(error)) || "Could not load your referral link.");
     } finally {
       setIsLoading(false);
     }
@@ -59,7 +59,7 @@ export default function ReferralDialog({ children }: { children: React.ReactNode
             Refer a Friend & Earn 50 XP
           </DialogTitle>
           <DialogDescription>
-            Share this link with your friends. You'll receive 50 XP for every friend who signs up!
+            Share this link with your friends. You&apos;ll receive 50 XP for every friend who signs up!
           </DialogDescription>
         </DialogHeader>
         <div className="py-4">

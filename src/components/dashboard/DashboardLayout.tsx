@@ -31,7 +31,7 @@ export default function DashboardClientPage({
             <CardHeader>
               <CardTitle>Welcome back, {userName || 'Learner'}! 👋</CardTitle>
               <CardDescription>
-                Ready to crush your goals today? Let's make some progress.
+                Ready to crush your goals today? Let&apos;s make some progress.
               </CardDescription>
             </CardHeader>
             <CardContent>

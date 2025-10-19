@@ -57,9 +57,6 @@ export default function DailyGoalClientPage({
 
   // Modifiers related to the calendar can be kept or removed; they aren't used currently.
   const completedDays = new Set(dailyProgress.filter(p => p.completed).map(p => p.log_date));
-  const modifiers = {
-    completed: (date: Date) => completedDays.has(format(date, 'yyyy-MM-dd'))
-  };
 
   // !!! REMOVED the incorrect useMemo hook for hasActivity !!!
 
@@ -70,7 +67,7 @@ export default function DailyGoalClientPage({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Yesterday's Goal</span>
+              <span>Yesterday&apos;s Goal</span>
               {yesterdaysGoal.topics.length > 0 && (
                 yesterdaysGoal.isCompleted ? <CheckCircle2 className="h-6 w-6 text-green-500" /> : <XCircle className="h-6 w-6 text-red-500" />
               )}
@@ -85,10 +82,10 @@ export default function DailyGoalClientPage({
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-blue-800 dark:text-blue-200">
                 <Target className="h-6 w-6" />
-                <span>Today's Focus</span>
+                <span>Today&apos;s Focus</span>
             </CardTitle>
             <CardDescription>
-                Here's what's on the agenda for today. Let's get it done!
+                Here&apos;s what&apos;s on the agenda for today. Let&apos;s get it done!
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -125,7 +122,7 @@ export default function DailyGoalClientPage({
         </Card>
          <Card>
           <CardHeader>
-            <CardTitle>Tomorrow's Plan</CardTitle>
+            <CardTitle>Tomorrow&apos;s Plan</CardTitle>
           </CardHeader>
           <CardContent>
              <GoalTopicList topics={tomorrowsGoal.topics} />

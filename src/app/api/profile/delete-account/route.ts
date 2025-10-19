@@ -3,7 +3,7 @@ import { createServer } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
 // Use DELETE as the HTTP method for a deletion action
-export async function DELETE(request: Request) {
+export async function DELETE() { // FIX: Prefix unused variable
   const supabase = await createServer();
   const { data: { user } } = await supabase.auth.getUser();
 

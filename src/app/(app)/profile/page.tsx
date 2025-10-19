@@ -1,7 +1,7 @@
 // src/app/profile/page.tsx (Updated)
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect} from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { User } from '@supabase/supabase-js';
@@ -11,9 +11,9 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Toaster, toast } from 'sonner';
-import { Loader2, Trash2, Upload } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+
 
 // Unused options are removed for cleanliness
 const styleOptions = [
@@ -30,7 +30,12 @@ type ProfileData = {
     learning_style: string;
 };
 
-const MAX_AVATAR_SIZE_MB = 2;
+// FIX: Define type for the update payload
+type ProfileUpdatePayload = {
+    fullName?: string;
+    username?: string;
+    learningStyle?: string;
+};
 
 export default function ProfilePage() {
   const [user, setUser] = useState<User | null>(null);
@@ -38,10 +43,10 @@ export default function ProfilePage() {
   const [initialProfile, setInitialProfile] = useState<Partial<ProfileData>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [newAvatarFile, setNewAvatarFile] = useState<File | null>(null);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
+  
+  
+  const [newAvatarFile] = useState<File | null>(null);
+  
   const router = useRouter();
   const supabase = createClient();
 
@@ -69,16 +74,16 @@ export default function ProfilePage() {
       setIsLoading(false);
     };
     fetchProfile();
-  }, []);
+ }, [supabase]);
 
-  const handleFieldChange = (field: keyof ProfileData, value: any) => setProfile(prev => ({ ...prev, [field]: value }));
-  const handleAvatarSelect = (event: React.ChangeEvent<HTMLInputElement>) => { /* ... (this function is unchanged) ... */ };
+  const handleFieldChange = (field: keyof ProfileData, value: string) => setProfile(prev => ({ ...prev, [field]: value }));
+  
   
   const handleSaveChanges = async () => {
     setIsSaving(true);
     if (newAvatarFile) { /* ... (avatar upload logic is unchanged) ... */ }
 
-    const payload: { [key: string]: any } = {};
+    const payload: ProfileUpdatePayload = {};
     if (profile.full_name !== initialProfile.full_name) payload.fullName = profile.full_name;
     if (profile.username !== initialProfile.username) payload.username = profile.username;
     if (profile.learning_style !== initialProfile.learning_style) payload.learningStyle = profile.learning_style;
@@ -98,7 +103,7 @@ export default function ProfilePage() {
     setIsSaving(false);
   };
 
-  const handleDeleteAccount = async () => { /* ... (this function is unchanged) ... */ };
+  
   const isProfileChanged = JSON.stringify(profile) !== JSON.stringify(initialProfile);
 
   if (isLoading) return <div className="flex justify-center items-center h-[50vh]"><Loader2 className="animate-spin h-8 w-8 text-muted-foreground" /></div>;

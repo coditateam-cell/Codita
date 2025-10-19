@@ -25,7 +25,7 @@ export default function TestEditorClient({ topicId, initialTests, allQuestions }
     const [isLoading, setIsLoading] = useState<Record<string, boolean>>({});
 
     const getOrCreateTestId = async (testType: string) => {
-        let test = tests.find(t => t.test_type === testType);
+        const test = tests.find(t => t.test_type === testType);
         if (test) return test.id;
 
         // If test doesn't exist, create it
@@ -61,7 +61,7 @@ export default function TestEditorClient({ topicId, initialTests, allQuestions }
             ));
             toast.success("Question added to test.");
 
-        } catch (error) {
+        } catch {
             toast.error("An error occurred.");
         } finally {
             setIsLoading({ ...isLoading, [`add-${questionId}`]: false });
@@ -86,7 +86,7 @@ export default function TestEditorClient({ topicId, initialTests, allQuestions }
                     : t
             ));
             toast.success("Question removed from test.");
-         } catch (error) {
+         } catch {
              toast.error("Failed to remove question.");
          } finally {
             setIsLoading({ ...isLoading, [`remove-${questionId}`]: false });
@@ -112,7 +112,7 @@ export default function TestEditorClient({ topicId, initialTests, allQuestions }
                             <Card>
                                 <CardHeader>
                                     <CardTitle>Assigned Questions ({assignedQuestions.length})</CardTitle>
-                                    <CardDescription>These questions are currently in the "{type}" test.</CardDescription>
+                                    <CardDescription>These questions are currently in the &quot;{type}&quot; test.</CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-2">
                                     {assignedQuestions.length > 0 ? assignedQuestions.map(q => (

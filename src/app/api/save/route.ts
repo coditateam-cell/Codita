@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ error: 'Invalid type specified' }, { status: 400 });
 
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error(`A critical error occurred in GET /api/save?type=${new URL(request.url).searchParams.get('type')}:`, e);
     return NextResponse.json({ error: "An internal server error occurred" }, { status: 500 });
   }

@@ -52,7 +52,7 @@ export default function LoginPage() {
                         The Journey of a Thousand Lines of Code Begins with a Single Step.
                     </h2>
                     <p className="mt-4 text-white/70">
-                        You're in the right place to start.
+                        You&apos;re in the right place to start.
                     </p>
                 </div>
             </div>
@@ -93,7 +93,7 @@ export default function LoginPage() {
                             </>
                         ) : (
                             <>
-                                Don't have an account?{' '}
+                                Don&apos;t have an account?{' '}
                                 <button onClick={() => setIsSignUp(true)} className="font-semibold text-primary hover:underline">
                                     Sign Up
                                 </button>

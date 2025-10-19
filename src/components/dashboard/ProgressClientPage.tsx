@@ -3,7 +3,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
-import type { PieLabelRenderProps } from 'recharts';
+import type { PieLabelRenderProps} from 'recharts';
 import { BarChart2, CheckCircle, Percent, ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Button } from "../ui/button";
@@ -28,10 +28,11 @@ const COLORS = ['#0088FE', '#E0E0E0']; // Pie chart colors
 
 // Pie chart label renderer (no changes)
 const renderCustomPieLabel = (props: PieLabelRenderProps) => {
-  const { name } = props;
-  const percent = (props as any).percent as number;
-  if (!percent) return name;
-  return `${name} ${(percent * 100).toFixed(0)}%`;
+const { name, percent } = props; // Destructure directly
+ // Ensure percent is treated as a number, provide default if undefined
+const numericPercent = typeof percent === 'number' ? percent : 0;
+  if (!numericPercent) return name; // Check numericPercent
+  return `${name} ${(numericPercent * 100).toFixed(0)}%`;
 };
 
 // --- FUNCTION SIGNATURE IS CORRECTED ---
@@ -56,7 +57,7 @@ export default function ProgressClientPage({
       {/* Header (no changes) */}
       <div className="text-center">
         <h1 className="text-3xl font-bold">Your Progress Overview</h1>
-        <p className="text-gray-500 mt-2">Track your journey, stay motivated, and see how far you've come.</p>
+        <p className="text-gray-500 mt-2">Track your journey, stay motivated, and see how far you&apos;ve come.</p>
       </div>
 
       {/* Stat Cards (no changes) */}

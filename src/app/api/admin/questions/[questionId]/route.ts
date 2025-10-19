@@ -1,37 +1,35 @@
 // src/app/api/admin/questions/[questionId]/route.ts (Corrected & Completed)
 import { createServer } from '@/lib/supabase/server';
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server'; // FIX: Import NextRequest
 
-// Function to handle PUT (Update)
+// Define the expected context type, including the Promise for params
+type RouteContext = {
+  params: Promise<{ questionId: string }>; // Match the validator's expectation
+};
+
+// FIX: Update function signature to match Next.js App Router API type
 export async function PUT(
-  request: Request,
-  { params }: { params: { questionId: string } }
+  request: NextRequest,
+  context: { params: Promise<{ questionId: string }> }
 ) {
-  console.log(`[API] PUT request received for questionId: ${params.questionId}`);
+  const { questionId } = await context.params; // ✅ await the Promise
+
+  console.log(`[API] PUT request for questionId: ${questionId}`);
   const supabase = await createServer();
-  
-  // 1. Check for user and admin role
+
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    console.error('[API] Unauthorized: No user session found.');
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-  if (profile?.role !== 'admin') {
-    console.error(`[API] Forbidden: User ${user.id} is not an admin.`);
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  // 2. Get and validate data
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
+
+  if (profile?.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
   const questionData = await request.json();
-  console.log('[API] Received update data:', questionData);
-  const { questionId } = params;
-  if (!questionId) {
-    console.error('[API] Bad Request: Question ID is missing.');
-    return NextResponse.json({ error: 'Question ID is missing' }, { status: 400 });
-  }
 
-  // 3. Perform the update
   const { data, error } = await supabase
     .from('questions')
     .update(questionData)
@@ -39,48 +37,37 @@ export async function PUT(
     .select()
     .single();
 
-  if (error) {
-    console.error('[API] Supabase update error:', error);
-    return NextResponse.json({ error: `Supabase error: ${error.message}` }, { status: 500 });
-  }
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  console.log('[API] Successfully updated question:', data);
   return NextResponse.json(data);
 }
 
-// Function to handle DELETE
+// FIX: Update function signature to match Next.js App Router API type
 export async function DELETE(
-  request: Request,
-  { params }: { params: { questionId: string } }
+  request: NextRequest,
+  context: { params: Promise<{ questionId: string }> } // must match the route param name
 ) {
-  console.log(`[API] DELETE request received for questionId: ${params.questionId}`);
+  const { questionId } = await context.params; // ✅ await the Promise
+
   const supabase = await createServer();
 
-  // 1. Check for user and admin role
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    console.error('[API] Unauthorized: No user session found.');
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-  if (profile?.role !== 'admin') {
-    console.error(`[API] Forbidden: User ${user.id} is not an admin.`);
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { questionId } = params;
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
 
-  // 2. Perform the delete
+  if (profile?.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
   const { error } = await supabase
     .from('questions')
     .delete()
     .eq('id', questionId);
-  
-  if (error) {
-    console.error('[API] Supabase delete error:', error);
-    return NextResponse.json({ error: `Supabase error: ${error.message}` }, { status: 500 });
-  }
 
-  console.log(`[API] Successfully deleted question: ${questionId}`);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
   return NextResponse.json({ message: 'Question deleted successfully' });
 }

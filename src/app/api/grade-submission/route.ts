@@ -2,19 +2,38 @@
 import { createServer } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
 
 type TestCase = {
   input: string;
   output: string;
 };
 
-type DailyGoalTopic = {
+type RoadmapItem = {
   topic_id: string;
   status: string;
+  scheduled_for: string;
 };
 
+type QuestionWithTestCases = {
+  id: string;
+  question_type: 'theory' | 'coding';
+  correct_answer: string;
+  test_cases?: TestCase[] | null;
+};
+
+type TestQuestionJoin = {
+  questions: QuestionWithTestCases[]; // array, not single
+};
+
+type TestData = {
+  id: string;
+  test_questions: TestQuestionJoin[];
+};
+
+
 // --- HELPER FUNCTION ---
-async function checkAndAwardDailyGoal(supabase: any, user: any, completedTopicId: string) {
+async function checkAndAwardDailyGoal(supabase: SupabaseClient, user: User, completedTopicId: string) {
   try {
     const today = new Date().toISOString().split('T')[0];
     const yesterday = new Date();
@@ -31,7 +50,7 @@ async function checkAndAwardDailyGoal(supabase: any, user: any, completedTopicId
     if (goalError) throw goalError;
 
     // Filter to find topics relevant to today's goal completion check
-    const topicsToCheck = (relevantRoadmapItems || []).filter((t: any) =>
+    const topicsToCheck = (relevantRoadmapItems || []).filter((t: RoadmapItem) =>
         (t.scheduled_for === today) || (t.scheduled_for === yesterdayString && t.status !== 'completed')
     );
 
@@ -41,7 +60,7 @@ async function checkAndAwardDailyGoal(supabase: any, user: any, completedTopicId
     }
 
     // Check if ALL relevant topics are now completed (including the one just passed)
-    const allDailyTopicsNowCompleted = topicsToCheck.every((t: any) =>
+    const allDailyTopicsNowCompleted = topicsToCheck.every((t: RoadmapItem) =>
       t.status === 'completed' || t.topic_id === completedTopicId
     );
 
@@ -65,7 +84,7 @@ async function checkAndAwardDailyGoal(supabase: any, user: any, completedTopicId
       if (!dailyProgress || !dailyProgress.completed) {
         // --- Calculate Dynamic XP ---
         // Count ONLY the topics scheduled specifically for TODAY
-        const topicsScheduledTodayCount = relevantRoadmapItems.filter((t: any) => t.scheduled_for === today).length;
+        const topicsScheduledTodayCount = relevantRoadmapItems.filter((t: RoadmapItem) => t.scheduled_for === today).length;
         const dynamicXpAmount = Math.max(5, topicsScheduledTodayCount * 5); // Minimum 5 XP even if 0 topics today? Or just `topicsScheduledTodayCount * 5`? Let's ensure at least 5 for now.
         // --- End Calculate Dynamic XP ---
 
@@ -84,10 +103,10 @@ async function checkAndAwardDailyGoal(supabase: any, user: any, completedTopicId
          console.log(`[Daily Goal Check] Not all relevant topics completed yet for ${today} for user ${user.id}.`);
     }
     return false; // Daily goal not completed or already awarded
-  } catch (error) {
-    console.error("Error in checkAndAwardDailyGoal:", error);
-    return false; // Return false on error
-  }
+  } catch (error: unknown) { // FIX: Use unknown
+        console.error("Error in checkAndAwardDailyGoal:", error);
+        return false;
+    }
 }
 // --- END OF HELPER FUNCTION ---
 
@@ -107,8 +126,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    let questions: any[] = [];
-    let testId: string | null = null;
+    let questions: QuestionWithTestCases[] = []; // FIX: Use specific type
+        let testId: string | null = null;
 
     if (testType === 'custom') {
         const questionIds = Object.keys(answers);
@@ -121,7 +140,7 @@ export async function POST(request: Request) {
             .in('id', questionIds);
         
         if (questionsError) throw questionsError;
-        questions = questionsData || [];
+        questions = (questionsData as QuestionWithTestCases[] | null) || [];
         testId = null; 
     } else {
         const { data: testData, error: testError } = await supabase
@@ -131,11 +150,13 @@ export async function POST(request: Request) {
             .eq('test_type', testType)
             .single();
 
-        if (testError || !testData || !testData.test_questions) {
+        if (testError || !testData || !(testData as TestData).test_questions) {
             throw new Error(`Test for topic ${topicId} of type ${testType} not found.`);
         }
-        questions = testData.test_questions.map((tq: any) => tq.questions).filter(Boolean);
-        testId = testData.id;
+        questions = (testData as TestData).test_questions
+  .flatMap((tq: TestQuestionJoin) => tq.questions)
+  .filter((q): q is QuestionWithTestCases => q !== null && q !== undefined);
+            testId = (testData as TestData).id;
     }
 
     if (questions.length === 0) {
@@ -239,8 +260,8 @@ export async function POST(request: Request) {
       dailyGoalCompleted: dailyGoalCompleted 
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Grading API Error:', error);
-    return NextResponse.json({ error: error.message || 'An internal server error occurred during grading.' }, { status: 500 });
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) || 'An internal server error occurred during grading.' }, { status: 500 });
   }
 }

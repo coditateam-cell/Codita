@@ -2,6 +2,10 @@
 import { createServer } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
+// FIX: Define expected types (consider sharing types with the page component)
+type UserRank = { rank: number; username: string; avatar_url: string; xp: number; };
+type UniversityRank = { rank: number; university: string; user_count: number; total_xp: number; };
+
 export async function GET(request: Request) {
   const supabase = await createServer();
   const { data: { user } } = await supabase.auth.getUser();
@@ -30,7 +34,8 @@ export async function GET(request: Request) {
 
     if (userRankingError) throw userRankingError;
 
-    let leaderboardData: any;
+    // FIX: Define specific type for leaderboardData
+    let leaderboardData: UserRank[] | UniversityRank[] | null = null;
     
     if (type === 'universities') {
       // Fetch the leaderboard of all universities
@@ -52,8 +57,8 @@ export async function GET(request: Request) {
       type,
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) { // FIX: Use unknown or Error
     console.error('Error fetching leaderboard data:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) || 'An unknown error occurred' }, { status: 500 });
   }
 }

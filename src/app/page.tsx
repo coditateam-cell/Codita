@@ -91,7 +91,7 @@ export default function LandingPage() {
                     <ScrollReveal>
                         <h2 className="text-4xl md:text-5xl font-bold">Our Courses</h2>
                         <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">
-                            Start with Python for free, and get ready for what's next. Our curriculum is designed to make you a confident, job-ready developer.
+                            Start with Python for free, and get ready for what&apos;s next. Our curriculum is designed to make you a confident, job-ready developer.
                         </p>
                         <div className="container mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 mt-12 text-left">
                             {/* Card 1: C++ */}
@@ -168,7 +168,7 @@ export default function LandingPage() {
         <div>
           <h3 className="text-5xl font-bold">Goodbye, Cookie-Cutter Courses.</h3>
           <p className="mt-4 text-muted-foreground">
-            You don't read a dictionary to learn a language. Codita analyzes your goals to build a truly unique roadmap just for you.
+            You don&apos;t read a dictionary to learn a language. Codita analyzes your goals to build a truly unique roadmap just for you.
           </p>
           <ul className="mt-6 space-y-2">
             <li className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-500" /> Personalized Path Generation</li>

@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'; // FIX: Removed unused DialogTrigger
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import TheoryQuestion from './TheoryQuestion';
 import InteractiveCodingQuestion from './InteractiveCodingQuestion';
@@ -197,7 +197,7 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
       toast.success("Assignment marked complete!");
       closeModal();
       router.refresh();
-    } catch (error) {
+    } catch { // FIX: Prefix unused variable
       toast.error("Failed to save progress.");
     } finally {
       setIsSubmitting(false);

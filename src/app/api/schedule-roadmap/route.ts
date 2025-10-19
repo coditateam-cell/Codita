@@ -75,8 +75,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ message: 'Roadmap schedule saved successfully!' });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error scheduling roadmap:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) || 'An unknown error occurred' }, { status: 500 });
   }
 }

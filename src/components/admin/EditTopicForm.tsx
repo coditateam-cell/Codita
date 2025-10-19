@@ -18,9 +18,9 @@ import { toast } from 'sonner';
 import { ArrowLeft, Eye, PlusCircle, Save, Trash2, Loader2, Table, Upload, Image as ImageIcon, ClipboardCheck } from 'lucide-react'; // Added ClipboardCheck
 import CodeEditor from '@/components/learn/CodeEditor';
 import RichTextEditor from './RichTextEditor';
-
+import Image from 'next/image'; // FIX: Import next/image
 // --- (MarkdownImporter component can be kept as is) ---
-function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: { topicId: string; learningStyle: string; onImport: (newBlocks: any[]) => void; startingOrder: number; }) {
+function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: { topicId: string; learningStyle: string; onImport: (newBlocks: ContentBlock[]) => void; startingOrder: number; }) {
     const [markdown, setMarkdown] = useState('');
     const [isImporting, setIsImporting] = useState(false);
     const [isOpen, setIsOpen] = useState(false);
@@ -44,8 +44,8 @@ function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: {
             onImport(newBlocks);
             setMarkdown('');
             setIsOpen(false);
-        } catch (error: any) {
-            toast.error(`Import failed: ${error.message}`);
+        } catch (error: unknown) { // Or error: Error
+      toast.error(`Import failed: ${(error as Error).message}`);
         } finally {
             setIsImporting(false);
         }
@@ -63,7 +63,7 @@ function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: {
                 <DialogHeader>
                     <DialogTitle>Import Content from Markdown</DialogTitle>
                     <DialogDescription>
-                        Paste your entire topic content here. We'll automatically convert paragraphs, code blocks, and tables into content blocks.
+                        Paste your entire topic content here. We&apos;ll automatically convert paragraphs, code blocks, and tables into content blocks.
                     </DialogDescription>
                 </DialogHeader>
                 <Textarea
@@ -86,7 +86,8 @@ function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: {
 // --- Main EditTopicForm Component ---
 type Topic = { id: string; title: string; category: string; order_number: number; has_assignment: boolean; has_test: boolean; };
 // Add 'task' to the block_type union
-type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image' | 'task'; block_data: any; order_number: number; learning_style: string; };
+// FIX: Define a more specific type for block_data if possible, using Record<string, unknown> as a placeholder
+type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image' | 'task'; block_data: Record<string, unknown>; order_number: number; learning_style: string; };
 
 interface EditTopicFormProps {
   topic: Topic;
@@ -110,13 +111,15 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
     const [editingBlock, setEditingBlock] = useState<ContentBlock | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isUploading, setIsUploading] = useState(false);
-    const [currentBlockData, setCurrentBlockData] = useState<any>({});
+    // FIX: Use a more specific type, Record<string, unknown> allows flexibility but avoids 'any'
+    const [currentBlockData, setCurrentBlockData] = useState<Record<string, unknown>>({});
 
     useEffect(() => {
         setContentBlocks(initialContentBlocks);
     }, [initialContentBlocks]);
 
-    const handleTopicChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // FIX: Type event correctly
+    const handleTopicChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { // Allow Textarea as well if needed
         const { id, value } = e.target;
         setTopicDetails(prev => ({ ...prev, [id]: id === 'order_number' ? parseInt(value) || 0 : value }));
     };
@@ -131,7 +134,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             });
             toast.success("Topic details saved!");
             router.refresh();
-        } catch (error) {
+        } catch {
             toast.error("Error saving topic details.");
         } finally {
             setIsSaving(false);
@@ -139,7 +142,8 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
     };
 
     // --- CHANGE 1: ADDED 'task' TO THE FUNCTION ---
-    const handleAddBlock = async (type: ContentBlock['block_type'], data?: any) => {
+    // FIX: Type data parameter
+    const handleAddBlock = async (type: ContentBlock['block_type'], data?: Record<string, unknown>) => {
         const blocksForCurrentStyle = contentBlocks.filter(b => b.learning_style === activeTab);
         const newOrderNumber = blocksForCurrentStyle.length > 0 ? Math.max(...blocksForCurrentStyle.map(b => b.order_number)) + 1 : 1;
         
@@ -160,11 +164,12 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             if (!response.ok) throw new Error(newBlock.error || 'Failed to add block');
             setContentBlocks(prev => [...prev, newBlock]);
             toast.success(`New ${type} block added!`);
-        } catch (error: any) {
-            toast.error(`Error adding block: ${error.message}`);
+        } catch (error: unknown) { // FIX: Use unknown or Error
+            toast.error(`Error adding block: ${(error as Error).message}`);
         }
     };
     
+    // FIX: Type event correctly
     const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (!file) return;
@@ -177,8 +182,8 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || "Upload failed");
             await handleAddBlock('image', { src: result.publicUrl, alt: file.name });
-        } catch (error: any) {
-            toast.error(`Image upload failed: ${error.message}`);
+        } catch (error: unknown) {
+            toast.error(`Image upload failed: ${(error as Error).message}`);
         } finally {
             setIsUploading(false);
             if (fileInputRef.current) fileInputRef.current.value = "";
@@ -206,7 +211,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             setContentBlocks(prev => prev.map(b => b.id === updatedBlock.id ? updatedBlock : b));
             toast.success("Block updated!");
             setIsEditDialogOpen(false);
-        } catch (error) {
+        } catch { // FIX: Prefix unused variable
             toast.error("Error updating block.");
         } finally {
             setIsSaving(false);
@@ -222,7 +227,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
             setContentBlocks(prev => prev.filter(b => b.id !== editingBlock.id));
             toast.success("Block deleted!");
             setIsEditDialogOpen(false);
-        } catch (error) {
+        } catch { // FIX: Prefix unused variable
             toast.error("Error deleting block.");
         } finally {
             setIsSaving(false);
@@ -299,11 +304,30 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                                         <div key={block.id} onClick={() => openEditDialog(block)} className="p-4 border rounded-md bg-background hover:bg-muted/50 cursor-pointer transition-colors">
                                             <p className="font-mono text-xs text-muted-foreground">BLOCK {index + 1}: {block.block_type.toUpperCase()}</p>
                                             <div className="mt-2 p-2 border-l-4 pointer-events-none">
-                                                {block.block_type === 'text' && <div className="text-sm line-clamp-2" dangerouslySetInnerHTML={{ __html: block.block_data.content }} />}
-                                                {block.block_type === 'code' && <pre className="text-sm bg-muted p-2 rounded-md truncate"><code>{block.block_data.code}</code></pre>}
-                                                {block.block_type === 'table' && <p className="text-sm text-muted-foreground italic">Table with {block.block_data?.headers?.length || 0} columns and {block.block_data?.rows?.length || 0} rows.</p>}
-                                                {block.block_type === 'image' && <img src={block.block_data.src} alt={block.block_data.alt} className="max-h-16 rounded-md" />}
-                                                {block.block_type === 'task' && <p className="text-sm font-semibold line-clamp-2">{block.block_data.question_text.split('\n')[0].replace(/#/g, '').trim()}</p>}
+                                                {block.block_type === 'text' && typeof block.block_data.content === 'string' && ( // <-- Add type check
+  <div className="text-sm line-clamp-2" dangerouslySetInnerHTML={{ __html: block.block_data.content }} />
+)}
+                                                {block.block_type === 'code' && typeof block.block_data.code === 'string' && ( // <-- Add type check
+  <pre className="text-sm bg-muted p-2 rounded-md truncate"><code>{block.block_data.code}</code></pre>
+)}
+                                                {block.block_type === 'table' && ( // <-- Check arrays before accessing length
+    <p className="text-sm text-muted-foreground italic">
+        Table with {Array.isArray(block.block_data?.headers) ? block.block_data.headers.length : 0} columns and {Array.isArray(block.block_data?.rows) ? block.block_data.rows.length : 0} rows.
+    </p>
+)}
+    {block.block_type === 'image' && typeof block.block_data.src === 'string' && ( // <-- Add type check
+    <Image
+        src={block.block_data.src} // Now guaranteed to be a string
+        alt={typeof block.block_data.alt === 'string' ? block.block_data.alt : 'Uploaded image'}
+        width={64}
+        height={64}
+        className="max-h-16 w-auto rounded-md"
+        style={{ objectFit: 'contain' }}
+    />
+)}
+                                                {block.block_type === 'task' && typeof block.block_data.question_text === 'string' && ( // <-- Add type check
+  <p className="text-sm font-semibold line-clamp-2">{block.block_data.question_text.split('\n')[0].replace(/#/g, '').trim()}</p>
+)}
                                             </div>
                                         </div>
                                     ))}
@@ -359,20 +383,30 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                 <DialogContent className="max-w-3xl">
                     <DialogHeader><DialogTitle>Edit Content Block</DialogTitle></DialogHeader>
                     <div className="py-4 space-y-4 max-h-[70vh] overflow-y-auto pr-4">
-                        {editingBlock?.block_type === 'text' && <RichTextEditor content={currentBlockData.content} onChange={(val) => setCurrentBlockData({ content: val })} />}
-                        {editingBlock?.block_type === 'code' && <CodeEditor initialCode={currentBlockData.code} onChange={(val) => setCurrentBlockData({ ...currentBlockData, code: val || '' })} />}
-                        {editingBlock?.block_type === 'table' && <div><Label>Table Data (JSON)</Label><Textarea value={JSON.stringify(currentBlockData, null, 2)} onChange={(e) => setCurrentBlockData(JSON.parse(e.target.value))} className="min-h-[300px] font-mono"/></div>}
+                        {/* FIX: Ensure values passed are strings or provide defaults */}
+                        {editingBlock?.block_type === 'text' && <RichTextEditor content={String(currentBlockData.content ?? '')} onChange={(val: string) => setCurrentBlockData({ content: val })} />}
+                        {editingBlock?.block_type === 'code' && <CodeEditor initialCode={String(currentBlockData.code ?? '')} onChange={(val: string | undefined) => setCurrentBlockData({ ...currentBlockData, code: val || '' })} />}
+                        {editingBlock?.block_type === 'table' && <div><Label>Table Data (JSON)</Label><Textarea value={JSON.stringify(currentBlockData, null, 2)} onChange={(e) => { try { setCurrentBlockData(JSON.parse(e.target.value) as Record<string, unknown>) } catch { /* Handle parse error */ } }} className="min-h-[300px] font-mono"/></div>}
                         {editingBlock?.block_type === 'image' && (
                             <div className="space-y-4">
-                                <img src={currentBlockData.src} alt="preview" className="max-h-40 rounded-md border" />
+                                {typeof currentBlockData.src === 'string' && (
+            <Image
+                src={currentBlockData.src}
+                alt="preview"
+                width={160} // Adjust size as needed
+                height={160}
+                className="max-h-40 w-auto rounded-md border"
+                style={{ objectFit: 'contain' }}
+            />
+        )}
                                 <div>
                                     <Label htmlFor="imgAlt">Alt Text (for accessibility)</Label>
-                                    <Input id="imgAlt" value={currentBlockData.alt || ''} onChange={(e) => setCurrentBlockData({...currentBlockData, alt: e.target.value})} />
+                                    <Input id="imgAlt" value={String(currentBlockData.alt ?? '')} onChange={(e) => setCurrentBlockData({...currentBlockData, alt: e.target.value})} />
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <Label>Size</Label>
-                                        <Select value={currentBlockData.size || 'medium'} onValueChange={(val) => setCurrentBlockData({...currentBlockData, size: val})}>
+                                        <Select value={String(currentBlockData.size ?? 'medium')} onValueChange={(val) => setCurrentBlockData({...currentBlockData, size: val})}>
                                             <SelectTrigger><SelectValue /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="small">Small</SelectItem>
@@ -383,7 +417,7 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                                     </div>
                                     <div>
                                         <Label>Alignment</Label>
-                                        <Select value={currentBlockData.alignment || 'center'} onValueChange={(val) => setCurrentBlockData({...currentBlockData, alignment: val})}>
+                                        <Select value={String(currentBlockData.alignment ?? 'center')} onValueChange={(val) => setCurrentBlockData({...currentBlockData, alignment: val})}>
                                             <SelectTrigger><SelectValue /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="left">Left</SelectItem>
@@ -396,33 +430,33 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                             </div>
                         )}
                        {editingBlock?.block_type === 'task' && (
-    <div className="space-y-4">
-        <div>
-            <Label htmlFor="taskQuestion">Task Description (supports Markdown)</Label>
-            <Textarea id="taskQuestion" value={currentBlockData.question_text || ''} onChange={(e) => setCurrentBlockData({...currentBlockData, question_text: e.target.value})} className="min-h-[150px] font-mono" />
-        </div>
-        <div>
-            <Label htmlFor="taskStub">Code Stub (Starter Code)</Label>
-            <CodeEditor initialCode={currentBlockData.code_stub || ''} onChange={(val) => setCurrentBlockData({ ...currentBlockData, code_stub: val || '' })} />
-        </div>
-        <div>
-            <Label htmlFor="taskSolution">Solution Code</Label>
-            <CodeEditor initialCode={currentBlockData.solution_code || ''} onChange={(val) => setCurrentBlockData({ ...currentBlockData, solution_code: val || '' })} />
-        </div>
-        <div className="p-4 border rounded-md bg-muted/50 space-y-2">
-            <h4 className="font-semibold">Test Case</h4>
-            <p className="text-xs text-muted-foreground">Define the input for the code and the exact output you expect for it to be considered correct.</p>
-            <div>
-                <Label htmlFor="taskInput">Input (stdin)</Label>
-                <Textarea id="taskInput" placeholder="If your code needs input, provide it here." value={currentBlockData.test_input || ''} onChange={(e) => setCurrentBlockData({...currentBlockData, test_input: e.target.value})} className="font-mono" />
-            </div>
-            <div>
-                <Label htmlFor="taskOutput">Expected Output</Label>
-                <Textarea id="taskOutput" placeholder="The exact string the user's code should print." value={currentBlockData.expected_output || ''} onChange={(e) => setCurrentBlockData({...currentBlockData, expected_output: e.target.value})} className="font-mono" />
-            </div>
-        </div>
-    </div>
-)}
+                            <div className="space-y-4">
+                                <div>
+                                    <Label htmlFor="taskQuestion">Task Description (supports Markdown)</Label>
+                                    <Textarea id="taskQuestion" value={String(currentBlockData.question_text ?? '')} onChange={(e) => setCurrentBlockData({...currentBlockData, question_text: e.target.value})} className="min-h-[150px] font-mono" />
+                                </div>
+                                <div>
+                                    <Label htmlFor="taskStub">Code Stub (Starter Code)</Label>
+                                    <CodeEditor initialCode={String(currentBlockData.code_stub ?? '')} onChange={(val) => setCurrentBlockData({ ...currentBlockData, code_stub: val || '' })} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="taskSolution">Solution Code</Label>
+                                    <CodeEditor initialCode={String(currentBlockData.solution_code ?? '')} onChange={(val) => setCurrentBlockData({ ...currentBlockData, solution_code: val || '' })} />
+                                </div>
+                                <div className="p-4 border rounded-md bg-muted/50 space-y-2">
+                                    <h4 className="font-semibold">Test Case</h4>
+                                    <p className="text-xs text-muted-foreground">Define the input for the code and the exact output you expect for it to be considered correct.</p>
+                                    <div>
+                                        <Label htmlFor="taskInput">Input (stdin)</Label>
+                                        <Textarea id="taskInput" placeholder="If your code needs input, provide it here." value={String(currentBlockData.test_input ?? '')} onChange={(e) => setCurrentBlockData({...currentBlockData, test_input: e.target.value})} className="font-mono" />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="taskOutput">Expected Output</Label>
+                                        <Textarea id="taskOutput" placeholder="The exact string the user's code should print." value={String(currentBlockData.expected_output ?? '')} onChange={(e) => setCurrentBlockData({...currentBlockData, expected_output: e.target.value})} className="font-mono" />
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </div>
                     <DialogFooter className="justify-between">
                         <Button variant="destructive" onClick={handleDeleteBlock} disabled={isSaving}>{isSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Trash2 className="h-4 w-4" />}</Button>

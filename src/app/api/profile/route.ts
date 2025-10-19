@@ -14,7 +14,8 @@ export async function POST(request: Request) {
     learningStyle
   } = await request.json();
 
-  const profileDataToUpdate: { [key: string]: any } = {};
+  // FIX: Use a more specific index signature, assuming string values
+  const profileDataToUpdate: { [key: string]: string } = {};
   if (fullName) profileDataToUpdate.full_name = fullName;
   if (username) profileDataToUpdate.username = username;
   if (learningStyle) profileDataToUpdate.learning_style = learningStyle;

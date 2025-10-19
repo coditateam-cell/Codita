@@ -1,7 +1,7 @@
 // src/components/learn/CodeEditor.tsx
 'use client';
-
-import Editor, { OnChange } from '@monaco-editor/react';
+import Editor, { OnChange} from '@monaco-editor/react'; // Import loader
+import type * as monacoEditor from 'monaco-editor'; // Import monaco types
 import { useRef } from 'react';
 
 interface CodeEditorProps {
@@ -9,10 +9,15 @@ interface CodeEditorProps {
   onChange: OnChange;
 }
 
-export default function CodeEditor({ initialCode, onChange }: CodeEditorProps) {
-  const editorRef = useRef(null);
+// Ensure monaco is loaded - useful in some environments
+// loader.init().then(monaco => { /* ... potentially configure monaco ... */ });
 
-  function handleEditorDidMount(editor: any) {
+export default function CodeEditor({ initialCode, onChange }: CodeEditorProps) {
+  const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
+
+  
+  // FIX: Use specific type from monaco-editor
+  function handleEditorDidMount(editor: monacoEditor.editor.IStandaloneCodeEditor) {
     editorRef.current = editor;
   }
 

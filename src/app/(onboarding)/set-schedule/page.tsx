@@ -76,7 +76,7 @@ export default function SetSchedulePage() {
             finally: () => setIsSaving(false),
         });
 
-        try { await promise; } catch (e) { /* error handled by toast */ }
+        try { await promise; } catch { /* error handled by toast */ }
     };
 
     const totalDays = daysBetween(dateRange?.from, dateRange?.to);
@@ -110,7 +110,7 @@ export default function SetSchedulePage() {
                     <CardHeader className="text-center pb-4"> {/* Center header */}
                         <CardTitle className="text-2xl">Set Your Learning Schedule</CardTitle>
                         <CardDescription>
-                            Pick a start and end date. We'll create a daily plan to keep you on track.
+                            Pick a start and end date. We&apos;ll create a daily plan to keep you on track.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4"> {/* Adjust padding */}

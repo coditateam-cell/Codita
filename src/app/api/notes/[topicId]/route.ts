@@ -1,32 +1,32 @@
 // src/app/api/notes/[topicId]/route.ts
 import { createServer } from '@/lib/supabase/server';
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 
 export async function DELETE(
-  request: Request,
-  { params }: { params: { topicId: string } }
+  request: NextRequest,
+  context: { params: Promise<{ topicId: string }> }
 ) {
+  const { topicId } = await context.params; // ✅ await the Promise
+
   const supabase = await createServer();
+
   const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
 
-  const { topicId } = params;
-  if (!topicId) {
-    return NextResponse.json({ error: 'Topic ID is required' }, { status: 400 });
-  }
+  if (profile?.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   const { error } = await supabase
-    .from('user_notes')
+    .from('notes')
     .delete()
-    .match({ user_id: user.id, topic_id: topicId });
+    .eq('topic_id', topicId); // adjust column name to your schema
 
-  if (error) {
-    console.error("Error deleting note:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   return NextResponse.json({ message: 'Note deleted successfully' });
 }

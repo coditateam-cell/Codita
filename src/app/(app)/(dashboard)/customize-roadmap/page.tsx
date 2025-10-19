@@ -125,7 +125,7 @@ export default function CustomizeRoadmapPage() {
         </div>
         <div>
           <h2 className="text-xl font-semibold border-b pb-2 mb-4">Available Topics ({excludedTopics.length} topics)</h2>
-          <p className="text-xs text-gray-500 mb-4">Not part of your current roadmap, but you can add any topic you're interested in.</p>
+          <p className="text-xs text-gray-500 mb-4">Not part of your current roadmap, but you can add any topic you&apos;re interested in.</p>
           <div className="space-y-3">
             {excludedTopics.map(topic => (
               <div key={topic.id} className="flex items-center space-x-2 p-2 rounded-md">

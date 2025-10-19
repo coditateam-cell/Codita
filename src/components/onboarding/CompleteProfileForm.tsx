@@ -11,7 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
-import Image from 'next/image';
 
 const universityOptions = [
     'None', 'Gujarat Technological University', 'Nirma University',
@@ -68,7 +67,7 @@ export default function CompleteProfileForm() {
                     
                     
                     <CardTitle className="text-2xl">Welcome to Codita!</CardTitle>
-                    <CardDescription>Just one more step to get started. Let's create your profile.</CardDescription>
+                    <CardDescription>Just one more step to get started. Let&apos;s create your profile.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={handleSubmit} className="space-y-6">

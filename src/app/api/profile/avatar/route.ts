@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const filePath = `${user.id}/avatar.png`;
 
     // Upload the file to the 'avatars' bucket, upserting if it already exists.
-    const { data: uploadData, error: uploadError } = await supabase.storage
+    const { error: uploadError } = await supabase.storage
       .from('avatars')
       .upload(filePath, file, {
         upsert: true,
@@ -47,8 +47,8 @@ export async function POST(request: Request) {
       
     return NextResponse.json({ publicUrl });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Avatar Upload API Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: (error instanceof Error ? error.message : String(error)) || 'An unknown error occurred' }, { status: 500 });
   }
 }

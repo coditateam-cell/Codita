@@ -1,4 +1,4 @@
-// src/app/(dashboard)/leaderboard/page.tsx (Corrected)
+// src/app/(app)/leaderboard/page.tsx (Corrected)
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import LeaderboardClientPage from "@/components/dashboard/LeaderboardClientPage";
@@ -6,8 +6,18 @@ import { Toaster } from "@/components/ui/sonner";
 
 export const dynamic = 'force-dynamic';
 
+// --- FIX: Define the types to match the client component's expectations ---
+type UserRank = { rank: number; username: string; avatar_url: string; xp: number; };
+type UniversityRank = { rank: number; university: string; user_count: number; total_xp: number; };
+type CurrentUserRank = { global_rank: number; university_rank: number; xp: number; };
+type InitialData = {
+    leaderboard: UserRank[] | UniversityRank[];
+    currentUserRank: CurrentUserRank | null;
+    type: string;
+} | null;
+
 // This function now directly fetches data from Supabase, just like the API route does.
-async function getLeaderboardData(type = 'university') {
+async function getLeaderboardData(type = 'university'): Promise<InitialData> {
     const supabase = await createServer();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -17,7 +27,7 @@ async function getLeaderboardData(type = 'university') {
         const { data: profile } = await supabase.from('profiles').select('university').eq('id', user.id).single();
         const { data: userRankingDetails } = await supabase.rpc('get_user_ranking_details', { p_user_id: user.id }).single();
 
-        let leaderboardData: any;
+        let leaderboardData: UserRank[] | UniversityRank[] | null = null;
         
         if (type === 'universities') {
             const { data } = await supabase.rpc('get_university_leaderboard');
@@ -29,11 +39,11 @@ async function getLeaderboardData(type = 'university') {
         }
 
         return {
-            leaderboard: leaderboardData,
-            currentUserRank: userRankingDetails,
+            leaderboard: leaderboardData || [],
+            currentUserRank: userRankingDetails as CurrentUserRank | null, // Assert type here
             type,
         };
-    } catch (error: any) {
+    } catch (error) {
         console.error("Failed to fetch leaderboard data directly:", error);
         return null;
     }

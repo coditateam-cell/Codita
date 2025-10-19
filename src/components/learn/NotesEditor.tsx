@@ -15,6 +15,13 @@ interface NotesEditorProps {
   onSave?: () => void;
 }
 
+// FIX: Define type for the note object from API
+type Note = {
+  topic_id: string;
+  note_content: string;
+  // Add other properties if returned by the API
+};
+
 export default function NotesEditor({ topicId, topicTitle, onClose, onSave }: NotesEditorProps) {
   const [noteContent, setNoteContent] = useState('');
   const [initialContent, setInitialContent] = useState('');
@@ -26,8 +33,8 @@ export default function NotesEditor({ topicId, topicTitle, onClose, onSave }: No
     const fetchNote = async () => {
       try {
         const response = await fetch('/api/notes');
-        const notes = await response.json();
-        const existingNote = notes.find((n: any) => n.topic_id === topicId);
+        const notes: Note[] = await response.json();
+        const existingNote = notes.find((n: Note) => n.topic_id === topicId);
         if (existingNote) {
           setNoteContent(existingNote.note_content);
           setInitialContent(existingNote.note_content);
@@ -53,7 +60,7 @@ export default function NotesEditor({ topicId, topicTitle, onClose, onSave }: No
       toast.success("Note saved successfully!");
       setInitialContent(noteContent);
       if (onSave) onSave();
-    } catch (error) {
+    } catch { // FIX: Prefix unused variable
       toast.error("An error occurred while saving.");
     } finally {
       setIsSaving(false);

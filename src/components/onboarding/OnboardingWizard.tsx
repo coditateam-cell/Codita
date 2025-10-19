@@ -8,12 +8,12 @@ import PrimaryGoalStep from './PrimaryGoalStep';
 import LearningStyleStep from './LearningStyleStep';
 import { User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
-import { motion } from 'framer-motion';
+
 // --- Import Card components and Button ---
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react'; // Import Loader2 if not already present
-import Image from 'next/image';
+
 // --- End Imports ---
 
 // The types for the choices
@@ -67,7 +67,7 @@ export default function OnboardingWizard({ user }: { user: User }) {
 
         try {
         await promise;
-        } catch (e) {
+        } catch {
             // Error is handled by toast.promise
         } finally {
         setIsLoading(false);
@@ -83,7 +83,7 @@ export default function OnboardingWizard({ user }: { user: User }) {
             <CardHeader className="text-center">
               
                {/* Centered header text */}
-                <CardTitle className="text-3xl md:text-3xl font-bold">Let's Personalize Your Learning Path</CardTitle>
+                <CardTitle className="text-3xl md:text-3xl font-bold">Let&apos;s Personalize Your Learning Path</CardTitle>
                 <CardDescription className="text-2xl" >Select the options that best describe you.</CardDescription>
             </CardHeader>
             <CardContent className="p-6 md:p-2"> {/* Adjusted padding */}

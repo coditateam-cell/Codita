@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
         // Upload the file to the 'content-images' bucket in Supabase Storage.
         // Make sure you have created this bucket and set its policies.
-        const { data: uploadData, error: uploadError } = await supabase.storage
+        const { error: uploadError } = await supabase.storage
             .from('content-images')
             .upload(fileName, file);
 
@@ -43,8 +43,8 @@ export async function POST(request: Request) {
 
         return NextResponse.json({ publicUrl: urlData.publicUrl });
 
-    } catch (error: any) {
+    } catch (error: unknown) { // FIX: Use unknown or Error
         console.error('Upload API Error:', error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ error: (error as Error).message || 'An unknown error occurred' }, { status: 500 });
     }
 }

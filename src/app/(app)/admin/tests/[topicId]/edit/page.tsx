@@ -39,7 +39,7 @@ export default async function EditTopicTestsPage({ params }: { params: Promise<{
             </Link>
             <div className="mb-8">
                 <h1 className="text-3xl font-bold">Manage Tests for: {topic.title}</h1>
-                <p className="text-gray-500">Add or remove questions for this topic's assignments and tests.</p>
+                <p className="text-gray-500">Add or remove questions for this topic&apos;s assignments and tests.</p>
             </div>
             <TestEditorClient topicId={topic.id} initialTests={tests} allQuestions={allQuestions} />
         </main>

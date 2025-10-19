@@ -78,9 +78,9 @@ export default function TaskSolver({ blockData }: TaskSolverProps) {
       if (!response.ok) throw new Error(data.error);
       setOutput(data.output);
       return data.output;
-    } catch (error: any) {
-      let errorMessage = `Error: ${error.message}.`;
-      if (error.message.toLowerCase().includes('failed to fetch')) {
+    } catch (error: unknown) { // FIX: Use unknown or Error
+      let errorMessage = `Error: ${ (error instanceof Error ? error.message : String(error))}.`;
+      if (error instanceof Error && error.message.toLowerCase().includes('failed to fetch')) {
         errorMessage += '\n\nThis might be a network issue or a browser extension (like an ad blocker) blocking the request. Please check your network and try disabling extensions for this site.';
       }
       setOutput(errorMessage);
@@ -172,7 +172,7 @@ export default function TaskSolver({ blockData }: TaskSolverProps) {
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel onClick={handleCancelSolution}>I'll Keep Trying</AlertDialogCancel>
+                <AlertDialogCancel onClick={handleCancelSolution}>I&apos;ll Keep Trying</AlertDialogCancel>
                 <AlertDialogAction onClick={handleShowSolution}>Show Solution</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

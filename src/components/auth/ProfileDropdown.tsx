@@ -107,7 +107,7 @@ export default function ProfileDropdown() {
             <DialogHeader>
                 <DialogTitle>Support & Contact</DialogTitle>
                 <DialogDescription>
-                    Have an issue or a question? We're here to help.
+                    Have an issue or a question? We&apos;re here to help.
                 </DialogDescription>
             </DialogHeader>
             <TabsList className="grid w-full grid-cols-2 mt-4">

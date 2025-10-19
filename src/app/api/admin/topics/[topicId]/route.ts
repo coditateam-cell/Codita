@@ -1,14 +1,14 @@
 // src/app/api/admin/topics/[topicId]/route.ts (Corrected)
 import { createServer } from '@/lib/supabase/server';
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 
 type RouteParams = { params: { topicId: string } };
 
 export async function POST(
-  request: Request,
-  { params }: RouteParams
+  request: NextRequest,
+  context: { params: Promise<{ topicId: string }> } // Must match validator
 ) {
-  const { topicId } = params;
+  const { topicId } = await context.params; // await the Promise
   
   const supabase = await createServer();
   const { data: { user } } = await supabase.auth.getUser();

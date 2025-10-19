@@ -12,6 +12,11 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'; // Import Card components
 
 type Topic = { id: string; title: string; category: string; order_number: number; };
+ // Define the actual shape returned by the Supabase query
+// Define the actual shape returned by the Supabase query more accurately
+type UserRoadmapQueryResult = {
+  topics: Topic[] | null;
+};
 type GroupedRoadmap = Record<string, { topics: Topic[], order_number: number }>;
 
 export default function ViewRoadmapPage() {
@@ -37,19 +42,27 @@ export default function ViewRoadmapPage() {
         return;
       }
 
-      const groups = userRoadmap?.reduce((acc, item) => {
-        const topic = item.topics as any;
-        if (topic) {
+      // Ensure userRoadmap is treated as the correct array type before reducing
+   // FIX: Adjust reduce logic to handle topics being an array
+      const groups = (userRoadmap as UserRoadmapQueryResult[] | null)?.reduce((acc, item: UserRoadmapQueryResult) => {
+        // Check if topics array exists and has at least one item
+        const topic = item.topics?.[0]; // Get the first topic from the array
+         if (topic) {
           const category = topic.category;
           if (!acc[category]) {
             acc[category] = { topics: [], order_number: topic.order_number };
           }
           acc[category].topics.push(topic);
         }
-        return acc;
+         return acc;
       }, {} as GroupedRoadmap);
 
-      setGroupedRoadmap(groups);
+      if (groups) {
+     setGroupedRoadmap(groups);
+      } else {
+        setGroupedRoadmap(null); // Or {} if appropriate
+      }
+      // FIX: Set loading false after processing
       setIsLoading(false);
     }
     fetchData();
@@ -81,7 +94,7 @@ export default function ViewRoadmapPage() {
                 <Card className="shadow-xl bg-white/90 dark:bg-gray-900"> {/* Wrap content in Card */}
                     <CardHeader className="text-center pb-4">
                         <CardTitle className="text-3xl md:text-4xl font-bold">Here is Your Personalized Roadmap</CardTitle>
-                        <CardDescription>This is the custom learning path we've built just for you. Let's get started!</CardDescription>
+                        <CardDescription>This is the custom learning path we&apos;ve built just for you. Let&apos;s get started!</CardDescription>
                     </CardHeader>
                     <CardContent className="pt-4"> {/* Adjust padding */}
                         <ul className="space-y-4">
@@ -102,7 +115,7 @@ export default function ViewRoadmapPage() {
 
                         <div className="mt-8 text-center">
                             <p className="text-sm text-muted-foreground mb-4">
-                                You can always customize this later from the "Roadmap" tab in your dashboard.
+                                You can always customize this later from the &rsquo;Roadmap&rsquo; tab in your dashboard.
                             </p>
                             <Button asChild size="lg">
                                 <Link href="/set-schedule">

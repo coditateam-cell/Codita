@@ -37,7 +37,7 @@ export default function LearnPageClient({
         const roadmapTopics = userRoadmap?.flatMap(item => item.topics).filter(Boolean) as Topic[] ?? [];
 
         const groups = roadmapTopics.reduce((acc, topic) => {
-          let group = acc.find(g => g.category === topic.category);
+          const group = acc.find(g => g.category === topic.category);
           if (group) {
             group.topics.push(topic);
           } else {

@@ -9,23 +9,26 @@ import { toast } from 'sonner'; // 1. Import toast
 
 export default function UserXP() {
   const [xp, setXp] = useState(0);
-  const [lastXp, setLastXp] = useState(0);
 
   useEffect(() => {
     const supabase = createClient();
+    let initialXpFetched = false; // Flag to track initial fetch
 
     const fetchInitialXp = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data: profile, error } = await supabase
+        const { data: profile } = await supabase
           .from('profiles')
           .select('xp')
           .eq('id', user.id)
           .single();
 
         if (profile) {
-          setXp(profile.xp || 0);
-          setLastXp(profile.xp || 0);
+          const currentXp = profile.xp || 0;
+          setXp(currentXp);
+          // Set initial lastXp value inside the effect
+          // This logic is now handled implicitly by the subscription logic below
+          initialXpFetched = true;
         }
       }
     };
@@ -39,17 +42,16 @@ export default function UserXP() {
         { event: 'UPDATE', schema: 'public', table: 'profiles' },
         (payload) => {
           const newXp = (payload.new as { xp: number }).xp;
-          
-          // 2. Check if XP has increased and show a toast
-          setLastXp((currentLastXp) => {
-            if (newXp > currentLastXp) {
-              const diff = newXp - currentLastXp;
+          const oldXp = (payload.old as { xp: number })?.xp ?? newXp; // Get old value if available
+
+          // Show toast only after initial fetch and if XP increased
+          if (initialXpFetched && newXp > oldXp) {
+              const diff = newXp - oldXp;
               toast.success(`+${diff} XP Awarded! 🎉`);
-            }
-            return newXp; // Update lastXp for the next change
-          });
+          }
 
           setXp(newXp);
+          initialXpFetched = true; // Ensure flag is set after first update too
         }
       )
       .subscribe();
@@ -57,14 +59,7 @@ export default function UserXP() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []); // lastXp is intentionally not in the dependency array
-
-  // Animate the change (this effect is no longer needed)
-  // useEffect(() => {
-  //   if (xp !== lastXp) {
-  //     setLastXp(xp);
-  //   }
-  // }, [xp, lastXp]);
+  }, []); // No dependencies needed here
 
   return (
     <div className="flex items-center gap-2 font-semibold text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded-full">

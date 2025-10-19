@@ -41,12 +41,12 @@ export default function DashboardClientPage({
         <CardHeader>
           <CardTitle>Welcome back, {userName || 'Learner'}! 👋</CardTitle>
           <CardDescription>
-            Ready to crush your goals today? Let's make some progress.
+            Ready to crush your goals today? Let&apos;s make some progress.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             <div>
-                <h3 className="text-sm font-semibold text-gray-500 flex items-center gap-2"><Target/> TODAY'S FOCUS</h3>
+                <h3 className="text-sm font-semibold text-gray-500 flex items-center gap-2"><Target/> TODAY&apos;S FOCUS</h3>
                 {todaysGoal.length > 0 ? (
                     <ul className="mt-2 space-y-2">
                         {todaysGoal.map(topic => {
@@ -66,7 +66,7 @@ export default function DashboardClientPage({
                     </ul>
                 ) : (
                     <p className="text-xl font-bold text-gray-800 dark:text-gray-100">
-                        You've completed your roadmap! 🎉
+                        You&apos;ve completed your roadmap! 🎉
                     </p>
                 )}
             </div>

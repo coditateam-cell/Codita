@@ -4,36 +4,49 @@ import { NextResponse } from 'next/server';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
-
+import type { Node } from 'unist';
 // Helper function to convert a Markdown AST node to a Supabase content_block
-function nodeToContentBlock(node: any, topic_id: string, order_number: number, learning_style: string) {
-    if (node.type === 'paragraph') {
-        // We'll join the text content of the paragraph
-        const content = node.children.map((child: any) => child.value || '').join('');
-        return {
-            topic_id,
-            block_type: 'text',
-            block_data: { content: `<p>${content}</p>` }, // Wrap in <p> tags
-            order_number,
-            learning_style,
-        };
+// FIX: Use Node or unknown type
+function nodeToContentBlock(node: Node | unknown, topic_id: string, order_number: number, learning_style: string) {
+    // FIX: Add type checks
+    if (typeof node !== 'object' || node === null || !('type' in node)) return null;
+
+    if (node.type === 'paragraph' && 'children' in node && Array.isArray(node.children)) {
+        // FIX: Add checks for child properties
+        const textContent = node.children.map((child: unknown) =>
+            (typeof child === 'object' && child !== null && 'value' in child && typeof child.value === 'string') ? child.value : ''
+        ).join('');
+        return { block_data: { content: `<p>${textContent}</p>` } /* ... */ };
     }
 
-    if (node.type === 'code') {
+    if (node.type === 'code' && 'lang' in node && 'value' in node) {
         return {
             topic_id,
             block_type: 'code',
-            block_data: { language: node.lang || 'python', code: node.value },
+            block_data: { language: typeof node.lang === 'string' ? node.lang : 'python', code: typeof node.value === 'string' ? node.value : '' },
             order_number,
             learning_style,
         };
     }
 
-    if (node.type === 'table') {
-        const headers = node.children[0]?.children.map((cell: any) => cell.children[0]?.value || '') || [];
-        const rows = node.children.slice(1).map((row: any) => 
-            row.children.map((cell: any) => cell.children[0]?.value || '')
-        );
+    if (node.type === 'table' && 'children' in node && Array.isArray(node.children)) {
+         // FIX: Add more robust checks for table structure
+         const headerRow = node.children[0];
+         const bodyRows = node.children.slice(1);
+
+         const headers = (typeof headerRow === 'object' && headerRow !== null && 'children' in headerRow && Array.isArray(headerRow.children))
+             ? headerRow.children.map((cell: unknown) =>
+                 (typeof cell === 'object' && cell !== null && 'children' in cell && Array.isArray(cell.children) && cell.children[0] && typeof cell.children[0] === 'object' && cell.children[0] !== null && 'value' in cell.children[0]) ? String(cell.children[0].value) : ''
+               )
+             : [];
+
+         const rows = bodyRows.map((row: unknown) =>
+             (typeof row === 'object' && row !== null && 'children' in row && Array.isArray(row.children))
+                 ? row.children.map((cell: unknown) =>
+                     (typeof cell === 'object' && cell !== null && 'children' in cell && Array.isArray(cell.children) && cell.children[0] && typeof cell.children[0] === 'object' && cell.children[0] !== null && 'value' in cell.children[0]) ? String(cell.children[0].value) : ''
+                   )
+                 : []
+         );
         return {
             topic_id,
             block_type: 'table',

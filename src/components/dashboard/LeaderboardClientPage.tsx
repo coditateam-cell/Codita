@@ -1,7 +1,7 @@
 // src/components/dashboard/LeaderboardClientPage.tsx
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Trophy, University, Globe } from "lucide-react";
@@ -18,9 +18,16 @@ type UserRank = { rank: number; username: string; avatar_url: string; xp: number
 type UniversityRank = { rank: number; university: string; user_count: number; total_xp: number; };
 type CurrentUserRank = { global_rank: number; university_rank: number; xp: number; };
 
-export default function LeaderboardClientPage({ initialData }: { initialData: any }) {
+// FIX: Define type for initialData prop
+type InitialData = {
+    leaderboard: UserRank[] | UniversityRank[];
+    currentUserRank: CurrentUserRank | null;
+    type: string;
+} | null;
+
+export default function LeaderboardClientPage({ initialData }: { initialData: InitialData }) {
     const [activeTab, setActiveTab] = useState(initialData?.type || 'university');
-    const [leaderboard, setLeaderboard] = useState<any[]>(initialData?.leaderboard || []);
+    const [leaderboard, setLeaderboard] = useState<UserRank[] | UniversityRank[]>(initialData?.leaderboard || []);
     const [currentUserRank, setCurrentUserRank] = useState<CurrentUserRank | null>(initialData?.currentUserRank || null);
     const [isLoading, setIsLoading] = useState(!initialData);
 
@@ -33,8 +40,8 @@ export default function LeaderboardClientPage({ initialData }: { initialData: an
             setLeaderboard(data.leaderboard);
             setCurrentUserRank(data.currentUserRank);
             setActiveTab(type);
-        } catch (error: any) {
-            toast.error(error.message);
+        } catch (error: unknown) {
+            toast.error((error instanceof Error ? error.message : String(error)) || 'An unknown error occurred');
         } finally {
             setIsLoading(false);
         }

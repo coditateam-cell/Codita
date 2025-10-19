@@ -2,14 +2,15 @@
 import { createServer } from '@/lib/supabase/server';
 import { notFound } from 'next/navigation';
 import LearnPageClient from '../LearnPageClient';
-import TopicPageClient from '../TopicPageClient';
+import TopicPageClient, { type TopicPageClientProps } from '../TopicPageClient'; // Import component and props type
 import { SupabaseClient } from '@supabase/supabase-js';
+import type { Question } from '../TopicPageClient'; // KEEP OR ADD THIS LINE
 
-// --- Define types to help TypeScript ---
+
 type ContentBlock = {
     id: string;
     learning_style: string;
-    [key: string]: any; // Allows for other properties
+    [key: string]: unknown; // Allows for other properties
 };
 
 // This type is now more flexible to handle both object and array from Supabase
@@ -18,6 +19,16 @@ type RoadmapItem = {
     topics: { id: string; title: string; } | { id: string; title: string; }[] | null;
 };
 
+
+
+type TestQuestionItem = {
+     questions: Question | null; // Define a specific Question type if possible
+ };
+
+ // FIX: Define the expected shape of the data returned by the 'tests' query
+type TestQueryResult = {
+    test_questions: TestQuestionItem[] | null;
+} | null;
 
 // --- Dedicated Data Fetching Function ---
 async function getTopicPageData(supabase: SupabaseClient, topicId: string, userId: string) {
@@ -48,9 +59,26 @@ async function getTopicPageData(supabase: SupabaseClient, topicId: string, userI
     const learningStyle = profileRes.data?.learning_style || 'step-by-step';
     const contentBlocks = contentBlocksRes.data?.filter((block: ContentBlock) => block.learning_style === learningStyle) || [];
     
-    const assignmentQuestions = assignmentQuestionsRes.data?.test_questions.map((item: any) => item.questions).filter(Boolean) || [];
-    const basicTestQuestions = basicTestQuestionsRes.data?.test_questions.map((item: any) => item.questions).filter(Boolean) || [];
-    const advancedTestQuestions = advancedTestQuestionsRes.data?.test_questions.map((item: any) => item.questions).filter(Boolean) || [];
+    const assignmentQuestionsData = assignmentQuestionsRes.data as TestQueryResult;
+    const assignmentQuestions: Question[] =
+        assignmentQuestionsData?.test_questions
+            ?.map((item: TestQuestionItem) => item.questions)
+            .filter((q): q is Question => q !== null)
+        ?? [];
+
+    const basicTestQuestionsData = basicTestQuestionsRes.data as TestQueryResult;
+    const basicTestQuestions: Question[] =
+        basicTestQuestionsData?.test_questions
+            ?.map((item: TestQuestionItem) => item.questions)
+            .filter((q): q is Question => q !== null)
+        ?? [];
+
+    const advancedTestQuestionsData = advancedTestQuestionsRes.data as TestQueryResult;
+    const advancedTestQuestions: Question[] =
+        advancedTestQuestionsData?.test_questions
+            ?.map((item: TestQuestionItem) => item.questions)
+            .filter((q): q is Question => q !== null)
+        ?? [];
     
     // --- THIS IS THE FIX ---
     // This robust function handles cases where Supabase returns a single object or an array for the 'topics' join.

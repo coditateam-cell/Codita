@@ -8,7 +8,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 type Question = {
   id: string;
   question_text: string;
-  options: { [key: string]: string };
+  options: { [key: string]: string } | null;
   correct_answer: string;
   explanation: string;
 };
@@ -22,7 +22,7 @@ interface TheoryQuestionProps {
 }
 
 export default function TheoryQuestion({ question, userAnswer, onAnswerChange, isSubmitted, isCorrect }: TheoryQuestionProps) {
-  const optionsArray = Object.entries(question.options);
+  const optionsArray = question.options ? Object.entries(question.options) : [];
 
   return (
     <div className="mb-8 pb-6">
