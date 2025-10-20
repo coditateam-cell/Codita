@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 
 export const dynamic = 'force-dynamic';
 
-// Type for the topic object itself
 type RoadmapTopic = {
   id: string;
   title: string;
@@ -15,9 +14,9 @@ type RoadmapTopic = {
   order_number: number;
 };
 
-// This type now correctly reflects that Supabase might return `topics` as an array
+// FIX: Change the type to expect a single object for the 'topics' join, not an array.
 type UserRoadmapQueryResultItem = {
-  topics: RoadmapTopic[] | null; // The joined topic can be an array or null
+  topics: RoadmapTopic | null;
 };
 
 export default async function RoadmapPage() {
@@ -47,13 +46,14 @@ export default async function RoadmapPage() {
     return <p className="text-center text-red-500">Could not load your roadmap.</p>;
   }
 
-  // Type assertion for the query result
-  const userRoadmap = userRoadmapData as UserRoadmapQueryResultItem[] | null;
+  console.log('[Roadmap Page] Raw userRoadmapData:', JSON.stringify(userRoadmapData, null, 2));
 
+
+  const userRoadmap = userRoadmapData as unknown as UserRoadmapQueryResultItem[] | null;
   // Group the topics by category
   const groupedRoadmap = userRoadmap?.reduce((acc, item) => {
-    // Get the first topic from the array, as it's a one-to-one join
-    const topic = item.topics?.[0];
+    // FIX: Access the topic object directly, not as an array element.
+    const topic = item.topics;
 
     if (topic) {
       const category = topic.category;

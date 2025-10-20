@@ -15,7 +15,7 @@ type Topic = { id: string; title: string; category: string; order_number: number
  // Define the actual shape returned by the Supabase query
 // Define the actual shape returned by the Supabase query more accurately
 type UserRoadmapQueryResult = {
-  topics: Topic[] | null;
+  topics: Topic | null;
 };
 type GroupedRoadmap = Record<string, { topics: Topic[], order_number: number }>;
 
@@ -42,11 +42,13 @@ export default function ViewRoadmapPage() {
         return;
       }
 
+      console.log('[View Roadmap Page] Raw userRoadmap:', JSON.stringify(userRoadmap, null, 2));
+
       // Ensure userRoadmap is treated as the correct array type before reducing
    // FIX: Adjust reduce logic to handle topics being an array
-      const groups = (userRoadmap as UserRoadmapQueryResult[] | null)?.reduce((acc, item: UserRoadmapQueryResult) => {
+      const groups = (userRoadmap as unknown as UserRoadmapQueryResult[] | null)?.reduce((acc, item: UserRoadmapQueryResult) => {
         // Check if topics array exists and has at least one item
-        const topic = item.topics?.[0]; // Get the first topic from the array
+        const topic = item.topics; // Get the first topic from the array
          if (topic) {
           const category = topic.category;
           if (!acc[category]) {
