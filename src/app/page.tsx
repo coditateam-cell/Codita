@@ -68,7 +68,7 @@ export default function LandingPage() {
                                 <h1 className="text-5xl lg:text-7xl font-extrabold tracking-tight text-white dark:text-neutral-900">
                                     Stop Learning Code. Start Mastering It.
                                 </h1>
-                                <h1 className="absolute top-0 left-0 text-5xl lg:text-7xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100 " style={{ clipPath: 'polygon(0 0, 60.5% 0, 60.5% 100%, 0 100%)' }} >
+                                <h1 className="absolute top-0 left-0 text-5xl lg:text-7xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100 " style={{ clipPath: 'polygon(0 0, 53.5% 0, 53.5% 100%, 0 100%)' }} >
                                     Stop Learning Code. Start Mastering It.
                                 </h1>
                             </div>
