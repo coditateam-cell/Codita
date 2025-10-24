@@ -86,11 +86,18 @@ export default function ActiveTestSession({ questions, onFinish }: ActiveTestSes
     
     const timeTaken = (20 * 60) - timeLeft;
 
+    const allQuestionIds = questions.map(q => q.id);
     // We use a generic 'custom' test type. The topicId of the first question is a good proxy.
-    const promise = fetch('/api/grade-submission', {
+    const promise = fetch('/api/grade-custom-test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topicId: questions[0]?.topic_id, testType: 'custom', answers, timeTaken }),
+      body: JSON.stringify({
+        questionIds: allQuestionIds, // <-- SEND ALL IDs
+        answers,
+        timeTaken
+        // topicId is no longer needed here as it's a custom mix
+        // testType is implicitly 'custom' by calling this endpoint
+      }),
     });
 
     toast.promise(promise, {
@@ -207,9 +214,23 @@ export default function ActiveTestSession({ questions, onFinish }: ActiveTestSes
       </CardHeader>
       <CardContent>
         {currentQuestion.question_type === 'theory' ? (
-          <TheoryQuestion question={currentQuestion} userAnswer={answers[currentQuestion.id] || null} onAnswerChange={(answer) => handleAnswerChange(currentQuestion.id, answer)} isSubmitted={false} isCorrect={null} />
+          <TheoryQuestion
+            // *** ADD KEY PROP HERE ***
+            key={currentQuestion.id}
+            question={currentQuestion}
+            userAnswer={answers[currentQuestion.id] || null}
+            onAnswerChange={(answer) => handleAnswerChange(currentQuestion.id, answer)}
+            isSubmitted={false}
+            isCorrect={null}
+          />
         ) : (
-          <InteractiveCodingQuestion questionText={currentQuestion.question_text} initialCode={answers[currentQuestion.id] || currentQuestion.code_stub || ''} onCodeChange={(code) => handleAnswerChange(currentQuestion.id, code)} />
+          <InteractiveCodingQuestion
+            // *** ADD KEY PROP HERE ***
+            key={currentQuestion.id}
+            questionText={currentQuestion.question_text}
+            initialCode={answers[currentQuestion.id] || currentQuestion.code_stub || ''}
+            onCodeChange={(code) => handleAnswerChange(currentQuestion.id, code)}
+          />
         )}
         <div className="flex justify-between mt-6 border-t pt-4">
             <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)} disabled={currentQuestionIndex === 0}><ArrowLeft className="mr-2 h-4 w-4" />Previous</Button>
