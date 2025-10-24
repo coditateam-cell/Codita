@@ -29,6 +29,7 @@ export async function POST(
     // Coerce to boolean to handle any incoming value, defaulting to 'false' if undefined.
     has_assignment: !!topicData.has_assignment,
     has_test: !!topicData.has_test,
+    auto_complete: !!topicData.auto_complete,
   };
   // --- END OF FIX ---
 

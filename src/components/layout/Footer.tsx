@@ -14,7 +14,7 @@ export default function Footer() {
                 <Mail className="h-5 w-5" />
                 <span>codita.team@gmail.com</span>
              </a>
-          <Link href="YOUR_LINKEDIN_PROFILE_URL_HERE" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">
+          <Link href="https://www.linkedin.com/company/codita" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">
             <Linkedin className="h-6 w-6" />
           </Link>
           <Link href="https://www.instagram.com/codita.official" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">

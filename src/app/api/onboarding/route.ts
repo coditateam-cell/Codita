@@ -1,4 +1,4 @@
-// src/app/api/onboarding/route.ts (Corrected)
+// src/app/api/onboarding/route.ts (Corrected + Auto-Complete Logic)
 import { createServer } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -14,16 +14,13 @@ export async function POST(request: Request) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 401 });
 
-    // --- FIX 1: Destructure learning_style ---
-    const { knowledge_level, primary_goal, learning_style } = await request.json(); // Added learning_style here
-    console.log(`[LOG] Received Choices: knowledge_level=${knowledge_level}, primary_goal=${primary_goal}, learning_style=${learning_style}`); // Added logging for learning_style
+    const { knowledge_level, primary_goal, learning_style } = await request.json();
+    console.log(`[LOG] Received Choices: knowledge_level=${knowledge_level}, primary_goal=${primary_goal}, learning_style=${learning_style}`);
 
-    // Add validation if needed (e.g., check if learning_style exists)
     if (!knowledge_level || !primary_goal || !learning_style) {
         console.error("[ERROR] Missing onboarding choices.");
         return NextResponse.json({ error: "Missing required onboarding choices." }, { status: 400 });
     }
-    // --- END FIX 1 ---
 
     //
     // STEP 2: Find the roadmap in 'roadmap_mapping' table
@@ -40,44 +37,80 @@ export async function POST(request: Request) {
 
     if (!mapping || !mapping.topic_codes) {
       console.error("[FATAL] Could not find a mapping or topic_codes is empty.");
-      return NextResponse.json({ error: "Roadmap for this selection not found." }, { status: 404 });
+      // If no mapping, still update profile but return a specific message/status later
+      // For now, let's proceed to profile update but acknowledge no roadmap was found
+      // Consider adding a specific profile status or flag indicating onboarding happened but no roadmap exists yet.
     }
-    const topic_codes = mapping.topic_codes;
+    // Handle potentially empty topic_codes gracefully
+    const topic_codes = mapping?.topic_codes || [];
     console.log(`[LOG] Extracted topic_codes:`, topic_codes);
 
     //
-    // STEP 3: Get topic IDs from the 'topics' table using the codes
+    // STEP 3: Get topic IDs and auto_complete flag from the 'topics' table
     //
-    const { data: topics, error: topicsError } = await supabase
-      .from("topics")
-      .select("id, title, topic_code")
-      .in("topic_code", topic_codes);
+    let topicsToProcess: { id: string; title: string; topic_code: string; auto_complete: boolean }[] = [];
+    if (topic_codes.length > 0) {
+      const { data: topics, error: topicsError } = await supabase
+        .from("topics")
+        .select("id, title, topic_code, auto_complete") // <-- Fetch auto_complete flag
+        .in("topic_code", topic_codes);
 
-    console.log(`[LOG] Matched topics from 'topics' table:`, topics);
-    if (topicsError) console.error("[ERROR] Topics Error:", topicsError);
+      console.log(`[LOG] Matched topics from 'topics' table:`, topics);
+      if (topicsError) {
+        console.error("[ERROR] Topics Error:", topicsError);
+        // Decide how critical this is. Maybe log and continue with profile update?
+      } else {
+        topicsToProcess = topics || [];
+      }
+    } else {
+         console.warn("[WARN] No topic codes found from mapping. Skipping topic fetch.");
+    }
+
 
     //
-    // STEP 4: Prepare the data for insertion
+    // STEP 4: Prepare and insert roadmap and progress data
     //
-    const roadmapToInsert = topics?.map((topic, index) => ({
+    const roadmapToInsert = topicsToProcess.map((topic, index) => ({
       user_id: user.id,
       topic_id: topic.id,
       sequence: index + 1,
-      status: 'not_started'
-    })) || [];
+      // Use the auto_complete flag to set the initial status
+      status: topic.auto_complete ? 'completed' : 'not_started'
+    }));
 
-    console.log(`[FINAL LOG] Data to insert into user_roadmap_topics:`, JSON.stringify(roadmapToInsert, null, 2));
+    console.log(`[LOG] Data to insert into user_roadmap_topics:`, JSON.stringify(roadmapToInsert, null, 2));
 
-    if (roadmapToInsert.length === 0) {
-      console.error("[FATAL] No topics to insert for roadmap. Proceeding to profile update.");
-      // Don't return an error here, still need to update the profile
-    } else {
-        // Insert roadmap topics if any exist
+    if (roadmapToInsert.length > 0) {
+        // Insert roadmap topics
         const { error: insertRoadmapError } = await supabase.from("user_roadmap_topics").insert(roadmapToInsert);
         if (insertRoadmapError) {
             console.error("[ERROR] Failed to insert roadmap topics:", insertRoadmapError);
             throw insertRoadmapError; // Throw error to prevent profile update if roadmap fails
         }
+
+        // --- ADDED BLOCK: Insert progress for auto-completed topics ---
+        const progressToInsert = topicsToProcess
+          .filter(topic => topic.auto_complete) // Filter for auto-complete topics
+          .map(topic => ({
+            user_id: user.id,
+            topic_id: topic.id,
+            level: 'completed', // Mark level as completed
+            assignment_completed: true // Mark assignment as completed too
+            // completed_at: new Date().toISOString() // Optional: add timestamp
+          }));
+
+        if (progressToInsert.length > 0) {
+          console.log(`[LOG] Inserting auto-complete progress for topics:`, progressToInsert.map(p => p.topic_id));
+          const { error: insertProgressError } = await supabase.from("user_topic_progress").insert(progressToInsert);
+          if (insertProgressError) {
+            // Log this error but maybe don't stop the whole process
+            console.error("[ERROR] Failed to insert auto-complete progress:", insertProgressError);
+          }
+        }
+        // --- END ADDED BLOCK ---
+
+    } else {
+      console.warn("[WARN] No topics to insert for roadmap. Proceeding to profile update.");
     }
 
 
@@ -85,18 +118,14 @@ export async function POST(request: Request) {
     // STEP 5: Update profile (including learning_style)
     //
     console.log(`[LOG] Updating profile ${user.id} with:`, { knowledge_level, primary_goal, learning_style });
-    // --- FIX 2: Add learning_style to the update object ---
     const { error: profileUpdateError } = await supabase
         .from("profiles")
-        .update({ knowledge_level, primary_goal, learning_style }) // Added learning_style here
+        .update({ knowledge_level, primary_goal, learning_style })
         .eq("id", user.id);
-    // --- END FIX 2 ---
 
     if (profileUpdateError) {
         console.error("[ERROR] Failed to update profile:", profileUpdateError);
-        // Decide if this should be a fatal error or just logged
-        // For now, let's log it but still return success as roadmap might be generated
-        // return NextResponse.json({ error: "Failed to update profile preferences." }, { status: 500 });
+        // Log it but still return success as roadmap (if any) might be generated
     } else {
         console.log(`[LOG] Profile ${user.id} updated successfully.`);
     }
@@ -107,7 +136,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Onboarding complete, roadmap generated successfully!" });
 
   } catch (error) {
-    console.error("An unexpected server error occurred:", error);
-    return NextResponse.json({ error: "An unexpected error occurred during onboarding." }, { status: 500 });
+    console.error("An unexpected server error occurred during onboarding:", error);
+    // Ensure error is an instance of Error before accessing message
+    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+    return NextResponse.json({ error: `An unexpected error occurred during onboarding: ${errorMessage}` }, { status: 500 });
   }
 }

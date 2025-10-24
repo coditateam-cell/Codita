@@ -84,7 +84,7 @@ function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: {
 }
 
 // --- Main EditTopicForm Component ---
-type Topic = { id: string; title: string; category: string; order_number: number; has_assignment: boolean; has_test: boolean; };
+type Topic = { id: string; title: string; category: string; order_number: number; has_assignment: boolean; has_test: boolean; auto_complete?: boolean;};
 // Add 'task' to the block_type union
 // FIX: Define a more specific type for block_data if possible, using Record<string, unknown> as a placeholder
 type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image' | 'task'; block_data: Record<string, unknown>; order_number: number; learning_style: string; };
@@ -365,6 +365,20 @@ export default function EditTopicForm({ topic, initialContentBlocks }: EditTopic
                             <CardDescription>Configure assessments for this topic.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-6">
+
+                            <div className="flex items-center space-x-3">
+    <Checkbox
+        id="auto_complete"
+        // Use !! to ensure it's a boolean, default to false if undefined
+        checked={!!topicDetails.auto_complete}
+        // Update the state when the checkbox changes
+        onCheckedChange={(checked) => setTopicDetails(prev => ({ ...prev, auto_complete: !!checked }))}
+    />
+    <Label htmlFor="auto_complete" className="cursor-pointer">
+        Auto-complete this topic (Skip test)
+    </Label>
+</div> 
+
                             <div className="flex items-center space-x-3">
                                 <Checkbox id="has_assignment" checked={topicDetails.has_assignment} onCheckedChange={(checked) => setTopicDetails(prev => ({ ...prev, has_assignment: !!checked }))} />
                                 <Label htmlFor="has_assignment" className="cursor-pointer">Enable Assignment</Label>

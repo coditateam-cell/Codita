@@ -61,7 +61,7 @@ export default function LandingPage() {
                     <div className="relative z-10 h-full flex flex-col justify-center items-start p-8 lg:p-12 w-full md:w-1/2">
                          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.1 }} className="flex items-center justify-center gap-3 mb-10" >
                             <Image src="/logo.png" alt="Codita Logo" width={75} height={75} className="rounded-lg" />
-                            <span className="text-7xl font-bold">Codita</span>
+                            <span className="text-6xl font-bold">Codita</span>
                         </motion.div>
                          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.2 }} className="max-w-xl" >
                             <div className="relative">
