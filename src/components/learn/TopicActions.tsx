@@ -10,7 +10,7 @@ import TheoryQuestion from './TheoryQuestion';
 import InteractiveCodingQuestion from './InteractiveCodingQuestion';
 import { Toaster, toast } from 'sonner';
 import { motion } from 'framer-motion';
-import { Loader2, ArrowLeft, ArrowRight, RefreshCw, ShieldCheck, CheckCircle, XCircle, Timer, BookOpen, SkipForward, Award } from 'lucide-react';
+import { Loader2, ArrowLeft, ArrowRight, RefreshCw, ShieldCheck, CheckCircle, XCircle, Timer, Check, BookOpen, SkipForward, Award } from 'lucide-react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { materialDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
@@ -35,6 +35,7 @@ interface TopicActionsProps {
   testQuestions: Question[];
   advancedTestQuestions: Question[];
   topicProgress: TopicProgress | null;
+  allowManualComplete: boolean;
 }
 
 const formatTime = (seconds: number) => {
@@ -88,7 +89,7 @@ function ReviewCodeBlock({ result }: { result: TestResult }) {
 }
 // ...
 
-export default function TopicActions({ topic, topicId, assignmentQuestions, testQuestions, advancedTestQuestions, topicProgress }: TopicActionsProps) {
+export default function TopicActions({ topic, topicId, assignmentQuestions, testQuestions, advancedTestQuestions, topicProgress,allowManualComplete,}: TopicActionsProps) {
   const router = useRouter();
   const [activeModal, setActiveModal] = useState<'assignment' | 'basic' | 'advanced' | null>(null);
   const [testStage, setTestStage] = useState<'progress' | 'results'>('progress');
@@ -100,6 +101,8 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
   const [testReport, setTestReport] = useState<TestReport | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
+  const [isMarkingComplete, setIsMarkingComplete] = useState(false);
+  const isTopicCompleted = topicProgress?.level === 'completed' || topicProgress?.level === 'advanced_completed';
 
   const currentQuestions: Question[] = useMemo(() => {
     if (activeModal === 'assignment') return assignmentQuestions;
@@ -216,33 +219,91 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
       setTimeout(() => openModal(currentTestType), 350);
   };
 
+  
+  const handleMarkComplete = async () => {
+    setIsMarkingComplete(true);
+    const promise = fetch('/api/progress/mark-complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topicId }),
+    });
+
+    toast.promise(promise, {
+      loading: 'Marking topic as complete...',
+      success: async (res) => {
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.error || 'Failed to mark complete.');
+        }
+        router.refresh(); // Refresh page data to update UI state
+        return 'Topic marked as complete! +5 XP ✨';
+      },
+      error: (err) => `Error: ${err.message || 'Could not mark complete.'}`,
+      finally: () => setIsMarkingComplete(false),
+    });
+  }; 
+ 
   return (
     <>
       <Toaster richColors position="top-center" />
       <div className="mt-8 rounded-lg border bg-background p-6 shadow-sm">
         <h2 className="text-xl font-semibold">Your Next Step</h2>
-        <p className="mt-2 text-muted-foreground">Complete the assignment, then pass the test to master this topic.</p>
-        <div className="mt-4 flex flex-col sm:flex-row gap-4">
-          <Button variant="secondary" onClick={() => openModal('assignment')}>
-            {topicProgress?.assignment_completed ? 'Assignment Done ✓' : '1. Start Assignment'}
-          </Button>
-          <Button 
-            onClick={() => (topicProgress?.level === 'completed' || topicProgress?.level === 'advanced_completed') ? setResetAlert({ open: true, type: 'basic' }) : openModal('basic')}
-            variant="default" 
-            disabled={!topicProgress?.assignment_completed}
-          >
-            {(topicProgress?.level === 'completed' || topicProgress?.level === 'advanced_completed') ? 'Basic Test Passed ✓' : '2. Take Basic Test'}
-          </Button>
-          <Button 
-            onClick={() => topicProgress?.level === 'advanced_completed' ? setResetAlert({ open: true, type: 'advanced' }) : openModal('advanced')}
-            variant="outline" 
-            disabled={topicProgress?.level !== 'completed' && topicProgress?.level !== 'advanced_completed'}
-          >
-            <ShieldCheck className="mr-2 h-4 w-4"/>
-            {topicProgress?.level === 'advanced_completed' ? 'Advanced Test Passed ✓' : '3. Take Advanced Test'}
-          </Button>
+        <p className="mt-2 text-muted-foreground">
+          {allowManualComplete && !topic.has_assignment && !topic.has_test
+           ? "You can mark this topic as complete when you feel ready."
+           : "Complete the assignment, then pass the test to master this topic."}
+        </p>
+        <div className="mt-4 flex flex-col sm:flex-row gap-4 items-start"> {/* Use items-start for alignment */}
+          {/* Conditionally render Assignment/Test buttons OR Mark Complete button */}
+          {topic.has_assignment || topic.has_test ? (
+            // Show Assignment/Test buttons if applicable
+            <>
+              {topic.has_assignment && (
+                 <Button variant="secondary" onClick={() => openModal('assignment')} disabled={isTopicCompleted}>
+                     {topicProgress?.assignment_completed || isTopicCompleted ? 'Assignment Done ✓' : '1. Start Assignment'}
+                 </Button>
+              )}
+              {topic.has_test && (
+                  <Button
+                      onClick={() => isTopicCompleted ? setResetAlert({ open: true, type: 'basic' }) : openModal('basic')}
+                      variant="default"
+                      disabled={ (topic.has_assignment && !topicProgress?.assignment_completed && !isTopicCompleted) }
+                  >
+                      {isTopicCompleted ? 'Basic Test Passed ✓' : (topic.has_assignment ? '2. ' : '') + 'Take Basic Test'}
+                  </Button>
+              )}
+              {topic.has_test && (
+                  <Button
+                    onClick={() => topicProgress?.level === 'advanced_completed' ? setResetAlert({ open: true, type: 'advanced' }) : openModal('advanced')}
+                    variant="outline"
+                    disabled={topicProgress?.level !== 'completed' && topicProgress?.level !== 'advanced_completed'}
+                 >
+                    <ShieldCheck className="mr-2 h-4 w-4"/>
+                    {topicProgress?.level === 'advanced_completed' ? 'Advanced Test Passed ✓' : (topic.has_assignment ? '3. ' : '2. ') + 'Take Advanced Test'}
+                 </Button>
+              )}
+            </>
+          ) : allowManualComplete ? (
+            // Otherwise, if manual completion is allowed, show the Mark Complete button
+            <Button
+              variant="default"
+              onClick={handleMarkComplete}
+              disabled={isMarkingComplete || isTopicCompleted}
+            >
+              {isMarkingComplete && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isTopicCompleted ? (
+                <>
+                  <Check className="mr-2 h-4 w-4" /> Completed
+                </>
+              ): (
+                 'Mark as Complete'
+              )}
+            </Button>
+          ) : null /* Render nothing if no actions are available */ }
         </div>
-      </div>
+        
+        </div>
+      
 
       <Dialog open={!!activeModal} onOpenChange={(isOpen) => { if (!isOpen) closeModal(); }}>
         <DialogContent className="max-w-5xl h-[90vh] flex flex-col">

@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react'; // Import Loader2 if not already present
+import { useRouter } from 'next/navigation'; // <-- Import useRouter
 
 // --- End Imports ---
 
@@ -26,6 +27,7 @@ export default function OnboardingWizard({ user }: { user: User }) {
   const [primaryGoal, setPrimaryGoal] = useState<PrimaryGoal | null>(null);
   const [learningStyle, setLearningStyle] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
 
   const handleSubmit = async () => {
     // ... (handleSubmit logic remains the same)
@@ -57,21 +59,26 @@ export default function OnboardingWizard({ user }: { user: User }) {
         });
 
         toast.promise(promise, {
-        loading: 'Generating your personalized roadmap...',
-        success: () => {
-            window.location.href = '/view-roadmap';
-            return 'Roadmap generated successfully!';
-        },
-        error: 'Failed to generate roadmap. Please try again.',
-        });
-
-        try {
-        await promise;
-        } catch {
-            // Error is handled by toast.promise
-        } finally {
-        setIsLoading(false);
+      loading: 'Generating your personalized roadmap...',
+      success: async (res) => { // Make success callback async
+        if (!res.ok) {
+           const errData = await res.json();
+           throw new Error(errData.error || 'Failed to generate roadmap.');
         }
+        const data = await res.json();
+        // --- NEW: Check for redirectUrl ---
+        if (data.redirectUrl) {
+            router.push(data.redirectUrl); // Use router.push for client-side navigation
+        } else {
+            // Fallback if no redirectUrl is provided (shouldn't happen with the API change)
+            router.push('/view-roadmap');
+        }
+        // --- END NEW ---
+        return data.message || 'Roadmap generated successfully!';
+      },
+      error: (err) => `Error: ${err.message || 'Could not generate roadmap.'}`,
+      finally: () => setIsLoading(false),
+    });
   };
 
   const allSelectionsMade = knowledgeLevel && primaryGoal && learningStyle;

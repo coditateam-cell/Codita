@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 
 export async function POST(request: Request) {
-  console.log("\n--- NEW ONBOARDING REQUEST ---");
+  console.log("\n--- (RE-)ONBOARDING REQUEST ---");
   const supabase = await createServer();
 
   try {
@@ -22,7 +22,23 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Missing required onboarding choices." }, { status: 400 });
     }
 
-    //
+    // --- NEW: Fetch existing completed topics BEFORE deleting roadmap ---
+    const { data: existingProgress, error: progressError } = await supabase
+        .from('user_topic_progress')
+        .select('topic_id')
+        .eq('user_id', user.id)
+        .filter('level', 'in', '("completed","advanced_completed")'); // Check for both completion levels
+
+    if (progressError) {
+        console.error("[ERROR] Failed to fetch existing progress:", progressError);
+        // Decide if this is fatal. Maybe log and continue? For safety, let's throw.
+        throw progressError;
+    }
+    const completedTopicIds = new Set(existingProgress?.map(p => p.topic_id) || []);
+    console.log(`[LOG] User has already completed topics:`, Array.from(completedTopicIds));
+    // --- END NEW ---
+    
+
     // STEP 2: Find the roadmap in 'roadmap_mapping' table
     //
     const { data: mapping, error: mappingError } = await supabase
@@ -66,6 +82,19 @@ export async function POST(request: Request) {
          console.warn("[WARN] No topic codes found from mapping. Skipping topic fetch.");
     }
 
+    // --- NEW: Delete existing roadmap BEFORE inserting new one ---
+    console.log(`[LOG] Deleting existing roadmap for user ${user.id}`);
+    const { error: deleteError } = await supabase
+        .from('user_roadmap_topics')
+        .delete()
+        .eq('user_id', user.id);
+
+    if (deleteError) {
+        console.error("[ERROR] Failed to delete existing roadmap:", deleteError);
+        throw deleteError; // Stop if deletion fails
+    }
+    console.log(`[LOG] Existing roadmap deleted.`);
+    // --- END NEW ---
 
     //
     // STEP 4: Prepare and insert roadmap and progress data
@@ -88,26 +117,26 @@ export async function POST(request: Request) {
             throw insertRoadmapError; // Throw error to prevent profile update if roadmap fails
         }
 
-        // --- ADDED BLOCK: Insert progress for auto-completed topics ---
-        const progressToInsert = topicsToProcess
-          .filter(topic => topic.auto_complete) // Filter for auto-complete topics
+        // --- Update logic for progress: Ensure newly auto-completed are added ---
+        // Find topics that are auto_complete AND were NOT previously completed
+         const newProgressToInsert = topicsToProcess
+          .filter(topic => topic.auto_complete && !completedTopicIds.has(topic.id)) // Only insert if auto_complete AND not already done
           .map(topic => ({
             user_id: user.id,
             topic_id: topic.id,
-            level: 'completed', // Mark level as completed
-            assignment_completed: true // Mark assignment as completed too
-            // completed_at: new Date().toISOString() // Optional: add timestamp
+            level: 'completed',
+            assignment_completed: true
           }));
 
-        if (progressToInsert.length > 0) {
-          console.log(`[LOG] Inserting auto-complete progress for topics:`, progressToInsert.map(p => p.topic_id));
-          const { error: insertProgressError } = await supabase.from("user_topic_progress").insert(progressToInsert);
+        if (newProgressToInsert.length > 0) {
+          console.log(`[LOG] Inserting NEW auto-complete progress for topics:`, newProgressToInsert.map(p => p.topic_id));
+          // Use upsert here just in case, though insert should be fine after roadmap deletion
+          const { error: insertProgressError } = await supabase.from("user_topic_progress").upsert(newProgressToInsert, { onConflict: 'user_id, topic_id' });
           if (insertProgressError) {
-            // Log this error but maybe don't stop the whole process
-            console.error("[ERROR] Failed to insert auto-complete progress:", insertProgressError);
+            console.error("[ERROR] Failed to insert new auto-complete progress:", insertProgressError);
           }
         }
-        // --- END ADDED BLOCK ---
+        // --- End Update ---
 
     } else {
       console.warn("[WARN] No topics to insert for roadmap. Proceeding to profile update.");
@@ -133,7 +162,7 @@ export async function POST(request: Request) {
     revalidatePath('/roadmap'); // Revalidate relevant paths
     revalidatePath('/(app)/(dashboard)', 'layout'); // Revalidate dashboard layout too
 
-    return NextResponse.json({ message: "Onboarding complete, roadmap generated successfully!" });
+    return NextResponse.json({ message: "Roadmap updated successfully!", redirectUrl: "/view-roadmap" });
 
   } catch (error) {
     console.error("An unexpected server error occurred during onboarding:", error);

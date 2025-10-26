@@ -42,7 +42,7 @@ async function getTopicPageData(supabase: SupabaseClient, topicId: string, userI
         advancedTestQuestionsRes,
         profileRes
     ] = await Promise.all([
-        supabase.from('topics').select('id, title, has_assignment, has_test').eq('id', topicId).single(),
+        supabase.from('topics').select('id, title, has_assignment, has_test, mark_complete').eq('id', topicId).single(),
         supabase.from('content_blocks').select('*').eq('topic_id', topicId).order('order_number'),
         supabase.from('user_topic_progress').select('*').eq('user_id', userId).eq('topic_id', topicId).single(),
         supabase.from('user_roadmap_topics').select('sequence, topics(id, title)').eq('user_id', userId).order('sequence'),

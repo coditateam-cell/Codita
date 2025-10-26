@@ -33,6 +33,7 @@ type Topic = {
   title: string;
   has_assignment: boolean;
   has_test: boolean;
+  mark_complete?: boolean;
 };
 type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image' | 'task'; block_data: Record<string, unknown>; };
 type NavTopic = { id: string; title: string; } | null;
@@ -173,16 +174,18 @@ export default function TopicPageClient({
             </div>
             
           {/* --- ADD CONDITIONAL RENDERING HERE --- */}
-            {(topic.has_assignment || topic.has_test) && (
-              <TopicActions
-                topic={topic}
-                topicId={topic.id}
-                assignmentQuestions={assignmentQuestions ?? []}
-                testQuestions={testQuestions ?? []}
-                advancedTestQuestions={advancedTestQuestions ?? []}
-                topicProgress={topicProgress}
-              />
-            )}
+            {(topic.has_assignment || topic.has_test || topic.mark_complete) && ( // Also show actions if mark_complete is true
+            <TopicActions
+              topic={topic} // Pass the whole topic object
+              topicId={topic.id}
+              assignmentQuestions={assignmentQuestions ?? []}
+              testQuestions={testQuestions ?? []}
+              advancedTestQuestions={advancedTestQuestions ?? []}
+              topicProgress={topicProgress}
+              // Add the new prop here:
+              allowManualComplete={!!topic.mark_complete} // Pass the boolean flag
+            />
+          )}
             {/* --- END OF CONDITIONAL RENDERING --- */}
           
       

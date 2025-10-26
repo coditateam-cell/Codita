@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
-import { Sun, Moon, LogOut, User as UserIcon, LifeBuoy, Mail } from 'lucide-react';
+import { Sun, Moon, LogOut, User as UserIcon, LifeBuoy, Mail, ExternalLink } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
@@ -43,17 +43,14 @@ export default function ProfileDropdown() {
     router.refresh();
   };
   
-  const handleSupportSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    toast.success("Support request sent! We'll get back to you soon.");
-    // Here you would typically close the dialog, which DialogClose handles
-  };
+  
 
   if (!user) {
     return <Button onClick={() => router.push('/login')}>Login</Button>;
   }
 
   const fallbackName = user.email?.charAt(0).toUpperCase() ?? 'U';
+  const googleFormUrl = "https://forms.gle/phkBA2ty8zAKmams5"; // <-- REPLACE THIS
 
   return (
     <Dialog>
@@ -107,47 +104,32 @@ export default function ProfileDropdown() {
             <DialogHeader>
                 <DialogTitle>Support & Contact</DialogTitle>
                 <DialogDescription>
-                    Have an issue or a question? We&apos;re here to help.
+                    Have an issue, feedback, or a question? Let us know!
                 </DialogDescription>
             </DialogHeader>
             <TabsList className="grid w-full grid-cols-2 mt-4">
-                <TabsTrigger value="submit-request">Submit a Request</TabsTrigger>
+                {/* Changed label */}
+                <TabsTrigger value="submit-request">Submit Feedback</TabsTrigger>
                 <TabsTrigger value="contact-details">Contact Details</TabsTrigger>
             </TabsList>
+
+            {/* --- REPLACED FORM WITH LINK --- */}
             <TabsContent value="submit-request">
-                <form onSubmit={handleSupportSubmit}>
-                    <div className="grid gap-4 py-4">
-                        {/* Form fields remain the same */}
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="category" className="text-right">Category</Label>
-                            <Select required defaultValue="bug-report">
-                                <SelectTrigger className="col-span-3">
-                                    <SelectValue placeholder="Select a category" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="bug-report">Bug Report</SelectItem>
-                                    <SelectItem value="feature-request">Feature Request</SelectItem>
-                                    <SelectItem value="feedback">Feedback</SelectItem>
-                                    <SelectItem value="other">Other</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="subject" className="text-right">Subject</Label>
-                            <Input id="subject" required className="col-span-3" />
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="message" className="text-right">Message</Label>
-                            <Textarea id="message" required className="col-span-3" />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <DialogClose asChild>
-                            <Button type="submit">Submit Request</Button>
-                        </DialogClose>
-                    </DialogFooter>
-                </form>
+                <div className="py-4 space-y-4 text-center">
+                    <p className="text-sm text-muted-foreground">
+                        We value your feedback! Click the button below to open our feedback form in a new tab. Tell us about bugs, suggest features, or share your thoughts.
+                    </p>
+                    <Button asChild>
+                        <a href={googleFormUrl} target="_blank" rel="noopener noreferrer">
+                            Open Feedback Form
+                            <ExternalLink className="ml-2 h-4 w-4" />
+                        </a>
+                    </Button>
+                </div>
+                {/* Removed DialogFooter for this tab */}
             </TabsContent>
+            {/* --- END OF REPLACEMENT --- */}
+
             <TabsContent value="contact-details">
                 <div className="py-4 space-y-4">
                     <p className="text-sm text-muted-foreground">
@@ -157,30 +139,30 @@ export default function ProfileDropdown() {
                         <Mail className="h-6 w-6 text-primary" />
                         <div>
                             <h3 className="font-semibold">Email Us</h3>
-                            <a href="mailto:support@mentora.com" className="text-primary hover:underline">
+                            <a href="mailto:codita.team@gmail.com" className="text-primary hover:underline">
                                 codita.team@gmail.com
                             </a>
                         </div>
                     </div>
                     <div className="flex items-center gap-4 p-4 border rounded-md">
-                                <Linkedin className="h-6 w-6 text-primary" />
-                                <div>
-                                    <h3 className="font-semibold">LinkedIn</h3>
-                                    <a href="YOUR_LINKEDIN_PROFILE_URL_HERE" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                        Follow our journey
-                                    </a>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-4 p-4 border rounded-md">
-                                <Instagram className="h-6 w-6 text-primary" />
-                                <div>
-                                    <h3 className="font-semibold">Instagram</h3>
-                                    <a href="https://www.instagram.com/codita.official" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                        @codita.official
-                                    </a>
-                                </div>
-                            </div>
-                            {/* --- END OF NEW SECTION --- */}
+                        <Linkedin className="h-6 w-6 text-primary" />
+                        <div>
+                            <h3 className="font-semibold">LinkedIn</h3>
+                            {/* Remember to add your actual LinkedIn URL */}
+                            <a href="https://www.linkedin.com/company/codita" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                Follow our journey
+                            </a>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-4 p-4 border rounded-md">
+                        <Instagram className="h-6 w-6 text-primary" />
+                        <div>
+                            <h3 className="font-semibold">Instagram</h3>
+                            <a href="https://www.instagram.com/codita.official" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                @codita.official
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </TabsContent>
         </Tabs>
