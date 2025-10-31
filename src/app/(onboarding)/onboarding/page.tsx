@@ -212,7 +212,7 @@ export default function OnboardingPage() {
                                 <Sparkles className="h-16 w-16 text-blue-400" />
                             </motion.div>
                             <h1 className="text-5xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent mb-4">
-                                Let's Personalize Your Journey
+                                Let&apos;s Personalize Your Journey
                             </h1>
                             <p className="text-slate-300 text-xl max-w-2xl mx-auto">
                                 Tell us about your goals and preferences so we can create the perfect learning path for you

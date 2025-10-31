@@ -249,7 +249,7 @@ export default function SetSchedulePage() {
                                 Set Your Learning Schedule
                             </h1>
                             <p className="text-slate-300 text-xl max-w-2xl mx-auto">
-                                Pick a start and end date. We'll create a daily plan to keep you on track.
+                                Pick a start and end date. We&apos;ll create a daily plan to keep you on track.
                             </p>
                         </motion.div>
 

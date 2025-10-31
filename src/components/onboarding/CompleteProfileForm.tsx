@@ -193,7 +193,7 @@ export default function CompleteProfileForm() {
                         Welcome to Codita!
                     </h1>
                     <p className="text-slate-300 text-lg">
-                        Let's create your personalized coding journey
+                        Let&apos;s create your personalized coding journey
                     </p>
                 </motion.div>
 
