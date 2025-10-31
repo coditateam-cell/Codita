@@ -9,6 +9,7 @@ import { Loader2, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import Particles from '@/components/Particles';
+import ClickSpark from '@/components/ClickSpark';
 
 export default function OnboardingPage() {
     const [user, setUser] = useState<User | null>(null);
@@ -32,7 +33,14 @@ export default function OnboardingPage() {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen w-full bg-black text-white flex items-center justify-center relative overflow-hidden">
+            <ClickSpark
+                sparkColor='#fff'
+                sparkSize={10}
+                sparkRadius={15}
+                sparkCount={8}
+                duration={400}
+            >
+                <div className="min-h-screen w-full bg-black text-white flex items-center justify-center relative overflow-hidden">
                 {/* Animated background grid */}
                 <div className="absolute inset-0 opacity-20">
                     <div className="absolute inset-0 bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-pink-500/10" />
@@ -85,26 +93,42 @@ export default function OnboardingPage() {
                     <Loader2 className="h-8 w-8 animate-spin text-blue-400" />
                     <p className="text-slate-300 text-lg">Preparing your journey...</p>
                 </motion.div>
-            </div>
+                </div>
+            </ClickSpark>
         );
     }
 
     if (!user) {
         return (
-            <div className="min-h-screen w-full bg-black text-white flex items-center justify-center">
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="text-center"
-                >
-                    <p className="text-slate-300 text-lg">Redirecting to login...</p>
-                </motion.div>
-            </div>
+            <ClickSpark
+                sparkColor='#fff'
+                sparkSize={10}
+                sparkRadius={15}
+                sparkCount={8}
+                duration={400}
+            >
+                <div className="min-h-screen w-full bg-black text-white flex items-center justify-center">
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="text-center"
+                    >
+                        <p className="text-slate-300 text-lg">Redirecting to login...</p>
+                    </motion.div>
+                </div>
+            </ClickSpark>
         );
     }
 
     return (
-        <div className="min-h-screen w-full bg-black text-white overflow-hidden relative">
+        <ClickSpark
+            sparkColor='#fff'
+            sparkSize={10}
+            sparkRadius={15}
+            sparkCount={8}
+            duration={400}
+        >
+            <div className="min-h-screen w-full bg-black text-white overflow-hidden relative">
             {/* Animated background grid */}
             <div className="absolute inset-0 opacity-20">
                 <div className="absolute inset-0 bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-pink-500/10" />
@@ -207,6 +231,7 @@ export default function OnboardingPage() {
                     </motion.div>
                 </div>
             </div>
-        </div>
+            </div>
+        </ClickSpark>
     );
 }
