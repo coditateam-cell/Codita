@@ -1,32 +1,42 @@
 // src/app/api/award-xp/route.ts
-import { createServer } from '@/lib/supabase/server';
-import { NextResponse } from 'next/server';
+import { createServer } from "@/lib/supabase/server"; // Changed to createServer
+import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
-  const supabase = await createServer();
+  const supabase = await createServer(); // Changed to createServer
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { amount, description } = await request.json();
+  const { topicId, xpAmount } = await request.json();
 
-  if (!amount || typeof amount !== 'number') {
-    return NextResponse.json({ error: 'A valid amount is required.' }, { status: 400 });
+  if (!topicId || !xpAmount) {
+    return NextResponse.json(
+      { error: "Missing topicId or xpAmount" },
+      { status: 400 }
+    );
   }
 
-  // Call the secure RPC function 'award_xp' in Supabase
-  const { error } = await supabase.rpc('award_xp', {
-    p_user_id: user.id,
-    p_amount: amount,
-    p_description: description || null // Optional description
-  });
+  try {
+    // Call our new SQL function
+    const { data, error } = await supabase
+      .rpc('award_xp_for_topic', {
+        user_id_input: user.id,
+        topic_id_input: topicId,
+        xp_amount_input: xpAmount
+      });
 
-  if (error) {
-    console.error('Error awarding XP:', error);
-    return NextResponse.json({ error: 'Failed to award XP.' }, { status: 500 });
+    if (error) {
+      console.error("Error calling award_xp_for_topic:", error);
+      throw new Error(error.message);
+    }
+
+    // data now contains { success: true, global_xp_new_total: ..., ... }
+    return NextResponse.json(data);
+
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
-
-  return NextResponse.json({ message: `Successfully awarded ${amount} XP!` });
 }

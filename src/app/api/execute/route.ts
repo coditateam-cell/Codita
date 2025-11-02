@@ -1,35 +1,66 @@
-// src/app/api/execute/route.ts (Updated to handle stdin)
-import { NextResponse } from 'next/server';
+// src/app/api/execute/route.ts
+import { createServer } from "@/lib/supabase/server";
+import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
+  const supabase = await createServer();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { code, language, version } = await request.json();
+
+  if (!code || !language || !version) {
+    return NextResponse.json(
+      { error: "Missing code, language, or version" },
+      { status: 400 }
+    );
+  }
+
   try {
-    const { code, language, stdin } = await request.json(); // Now accepts stdin
-
-    const pistonApiUrl = 'https://emkc.org/api/v2/piston/execute';
-    const pythonVersion = "3.10.0"; 
-
+    const pistonApiUrl = "https://emkc.org/api/v2/piston/execute";
+    
     const response = await fetch(pistonApiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify({
         language: language,
-        version: pythonVersion,
-        files: [ { content: code } ],
-        stdin: stdin || "", // Pass stdin to the Piston API
+        version: version,
+        files: [
+          {
+            content: code,
+          },
+        ],
+        // You can still include stdin, args, etc. if needed
+        // stdin: "",
+        // args: [],
+        // compile_timeout: 10000,
+        // run_timeout: 3000,
       }),
     });
 
     if (!response.ok) {
       const errorData = await response.json();
-      return NextResponse.json({ error: errorData.message || 'Failed to execute code' }, { status: response.status });
+      throw new Error(
+        `Piston API error: ${response.status} ${errorData.message || ""}`
+      );
     }
 
     const data = await response.json();
-    const output = data.run.stdout || data.run.stderr;
+    
+    // The Piston API returns 'run' or 'compile'
+    // We'll return the 'run' object, which contains stdout and stderr
+    return NextResponse.json(data.run);
 
-    return NextResponse.json({ output });
-
-  } catch {
-    return NextResponse.json({ error: 'An internal server error occurred' }, { status: 500 });
+  } catch (error: any) {
+    console.error("Code execution error:", error.message);
+    return NextResponse.json(
+      { error: "Failed to execute code", details: error.message },
+      { status: 500 }
+    );
   }
 }

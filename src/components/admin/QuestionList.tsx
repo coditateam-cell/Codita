@@ -1,68 +1,128 @@
 // src/components/admin/QuestionList.tsx
-'use client';
+"use client";
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useState } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Edit, Code, FileText } from "lucide-react";
 
-// Define types for our data
-type Topic = { id: string; title: string; };
+// Define the types passed from your page.tsx
+type Topic = {
+  id: string;
+  title: string;
+};
+
 type Question = {
+  id: string;
+  question_text: string;
+  question_type: "theory" | "coding";
+  difficulty: "easy" | "medium" | "hard" | "god";
+  topics: {
     id: string;
-    question_text: string;
-    question_type: string;
-    difficulty: string;
-    topics: Topic | null;
+    title: string;
+  } | null;
 };
 
 interface QuestionListProps {
-    initialQuestions: Question[];
-    topics: Topic[];
+  initialQuestions: Question[];
+  topics: Topic[];
 }
 
-export default function QuestionList({ initialQuestions, topics }: QuestionListProps) {
-    const [filterTopic, setFilterTopic] = useState<string>('all');
+export default function QuestionList({
+  initialQuestions,
+  topics,
+}: QuestionListProps) {
+  const [questions, setQuestions] = useState(initialQuestions);
+  const [filterTopic, setFilterTopic] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
 
-    const filteredQuestions = filterTopic === 'all'
-        ? initialQuestions
-        : initialQuestions.filter(q => q.topics?.id === filterTopic);
+  // Filter logic
+  const filteredQuestions = questions
+    .filter((q) => {
+      // Filter by selected topic
+      if (filterTopic === "all") return true;
+      return q.topics?.id === filterTopic;
+    })
+    .filter((q) => {
+      // Filter by search term (in question text)
+      if (searchTerm === "") return true;
+      return q.question_text.toLowerCase().includes(searchTerm.toLowerCase());
+    });
 
-    return (
-        <div className="space-y-4">
-            <div className="flex items-center gap-4">
-                <p className="text-sm font-medium">Filter by Topic:</p>
-                <Select value={filterTopic} onValueChange={setFilterTopic}>
-                    <SelectTrigger className="w-[280px]">
-                        <SelectValue placeholder="Select a topic" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">All Topics</SelectItem>
-                        {topics.map(topic => (
-                            <SelectItem key={topic.id} value={topic.id}>
-                                {topic.title}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
+  return (
+    <div className="space-y-4">
+      {/* --- Filter Bar --- */}
+      <div className="flex flex-col md:flex-row gap-2">
+        <Input
+          placeholder="Search by question text..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="flex-grow"
+        />
+        <Select value={filterTopic} onValueChange={setFilterTopic}>
+          <SelectTrigger className="w-full md:w-[300px]">
+            <SelectValue placeholder="Filter by topic..." />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Topics</SelectItem>
+            {topics.map((topic) => (
+              <SelectItem key={topic.id} value={topic.id}>
+                {topic.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-            <div className="border rounded-md">
-                {filteredQuestions.map(question => (
-                    <div key={question.id} className="flex justify-between items-center p-3 border-b last:border-none">
-                        <div>
-                            <p className="font-semibold line-clamp-1">{question.question_text}</p>
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <span className="px-2 py-0.5 bg-secondary rounded-full">{question.question_type}</span>
-                                <span className="px-2 py-0.5 bg-secondary rounded-full">{question.difficulty}</span>
-                            </div>
-                        </div>
-                        <Link href={`/admin/questions/${question.id}/edit`}>
-                            <Button variant="outline" size="sm">Edit</Button>
-                        </Link>
+      {/* --- Question List --- */}
+      <div className="border rounded-lg">
+        <ul className="divide-y">
+          {filteredQuestions.length === 0 ? (
+            <p className="p-6 text-center text-muted-foreground">
+              No questions found.
+            </p>
+          ) : (
+            filteredQuestions.map((q) => (
+              <li
+                key={q.id}
+                className="flex items-center justify-between p-4"
+              >
+                <div className="flex items-start gap-3">
+                  {q.question_type === "coding" ? (
+                    <Code className="h-5 w-5 mt-1 text-primary" />
+                  ) : (
+                    <FileText className="h-5 w-5 mt-1 text-muted-foreground" />
+                  )}
+                  <div>
+                    <p className="font-medium line-clamp-2">
+                      {q.question_text}
+                    </p>
+                    <div className="text-sm text-muted-foreground space-x-2">
+                      <span>Topic: {q.topics?.title || "N/A"}</span>
+                      <span>|</span>
+                      <span className="capitalize">Diff: {q.difficulty}</span>
                     </div>
-                ))}
-            </div>
-        </div>
-    );
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={`/admin/questions/${q.id}/edit`}>
+                    <Edit className="h-3 w-3 mr-2" />
+                    Edit
+                  </Link>
+                </Button>
+              </li>
+            ))
+          )}
+        </ul>
+      </div>
+    </div>
+  );
 }

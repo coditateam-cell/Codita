@@ -333,6 +333,6 @@ export default function QuestionForm({ topics, initialData }: QuestionFormProps)
             {initialData ? 'Save Changes' : 'Create Question'}
         </Button>
       </div>
-    </form>
+    </form> 
   );
 }
