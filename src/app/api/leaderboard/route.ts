@@ -15,15 +15,16 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const type = searchParams.get('type') || 'university'; // Default to university
+  const type = searchParams.get('type') || 'university';
+  const scope = searchParams.get('scope') || 'global'; // <-- NEW: 'global' or 'course'
 
-  try {
-    // Fetch the current user's profile to get their university
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('university')
-      .eq('id', user.id)
-      .single();
+  try {
+    // Fetch the current user's profile
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('university, active_enrollment_id') // <-- NEW: get active_enrollment_id
+      .eq('id', user.id)
+      .single();
 
     if (profileError) throw profileError;
 
@@ -35,27 +36,65 @@ export async function GET(request: Request) {
     if (userRankingError) throw userRankingError;
 
     // FIX: Define specific type for leaderboardData
-    let leaderboardData: UserRank[] | UniversityRank[] | null = null;
-    
-    if (type === 'universities') {
-      // Fetch the leaderboard of all universities
-      const { data, error } = await supabase.rpc('get_university_leaderboard');
-      if (error) throw error;
-      leaderboardData = data;
+    let leaderboardData: any = null;
+    let courseDetails: any = null; // To store course-specific rank
 
-    } else {
-      // Fetch the user-based leaderboard (either global or university-specific)
-      const universityFilter = type === 'university' ? profile?.university : null;
-      const { data, error } = await supabase.rpc('get_leaderboard', { university_filter: universityFilter });
-      if (error) throw error;
-      leaderboardData = data;
-    }
+    if (scope === 'course') {
+      // --- NEW: COURSE LEADERBOARD LOGIC ---
+      if (!profile?.active_enrollment_id) {
+        throw new Error("User has no active course enrollment.");
+      }
 
-    return NextResponse.json({
-      leaderboard: leaderboardData,
-      currentUserRank: userRankingDetails,
-      type,
-    });
+      // 1. Get user's course-specific rank details
+      const { data: activeEnrollment } = await supabase
+        .from('user_enrollments')
+        .select('path_id')
+        .eq('id', profile.active_enrollment_id)
+        .single();
+      
+      if (!activeEnrollment) throw new Error("Active enrollment not found.");
+
+      const { data: courseRankData, error: courseRankError } = await supabase
+        .rpc('get_course_user_ranking_details', {
+          p_user_id: user.id,
+          p_path_id: activeEnrollment.path_id,
+        })
+        .single();
+      if (courseRankError) throw courseRankError;
+      courseDetails = courseRankData;
+
+      // 2. Get the course leaderboard (Global or University)
+      const universityFilter = type === 'university' ? profile?.university : null;
+      const { data, error } = await supabase.rpc('get_course_leaderboard', {
+        p_path_id: activeEnrollment.path_id,
+        university_filter: universityFilter,
+      });
+      if (error) throw error;
+      leaderboardData = data;
+
+    } else {
+      // --- OLD: GLOBAL LEADERBOARD LOGIC ---
+      if (type === 'universities') {
+        const { data, error } = await supabase.rpc('get_university_leaderboard');
+        if (error) throw error;
+        leaderboardData = data;
+      } else {
+        const universityFilter = type === 'university' ? profile?.university : null;
+        const { data, error } = await supabase.rpc('get_leaderboard', {
+          university_filter: universityFilter,
+        });
+        if (error) throw error;
+        leaderboardData = data;
+      }
+    }
+
+    return NextResponse.json({
+      leaderboard: leaderboardData,
+      currentUserRank: userRankingDetails, // Global rank card
+      currentCourseRank: courseDetails, // NEW: Course-specific rank card
+      type,
+      scope,
+    });
 
   } catch (error: unknown) { // FIX: Use unknown or Error
     console.error('Error fetching leaderboard data:', error);

@@ -20,6 +20,7 @@ export type Question = {
   correct_answer: string;
   explanation: string;
   code_stub?: string | null;
+  languages: { name: string, version: string } | null;
 };
 type TopicProgress = {
   assignment_completed?: boolean;
@@ -28,7 +29,7 @@ type TopicProgress = {
 type Topic = {
   id: string;
   title: string;
-  languages: { name: string } | null;
+  languages: { name: string, version: string } | null;
   has_assignment: boolean;
   has_test: boolean;
   mark_complete?: boolean;
@@ -65,7 +66,9 @@ export default function TopicPageClient({
   const searchParams = useSearchParams();
 
   // --- 1. GET THE LANGUAGE NAME ---
-  const languageName = topic.languages?.name || "python"; // Default to python
+  // --- 1. GET THE TOPIC'S LANGUAGE ---
+  const languageName = topic.languages?.name || "python";
+  const languageVersion = topic.languages?.version || "3.10.0"; // Default to python version
 
   useEffect(() => {
     // ... (your existing useEffect logic)
@@ -167,17 +170,17 @@ export default function TopicPageClient({
               )}
             </div>
             
-            {(topic.has_assignment || topic.has_test || topic.mark_complete) && (
-              <TopicActions
-                topic={topic}
-                topicId={topic.id}
-                assignmentQuestions={assignmentQuestions ?? []}
-                testQuestions={testQuestions ?? []}
-                advancedTestQuestions={advancedTestQuestions ?? []}
-                topicProgress={topicProgress}
-                allowManualComplete={!!topic.mark_complete}
-              />
-            )}
+{(topic.has_assignment || topic.has_test || topic.mark_complete) && (
+  <TopicActions
+    topic={topic}
+    topicId={topic.id}
+    assignmentQuestions={assignmentQuestions ?? []}
+    testQuestions={testQuestions ?? []}
+    advancedTestQuestions={advancedTestQuestions ?? []}
+    topicProgress={topicProgress}
+    allowManualComplete={!!topic.mark_complete}
+  />
+)}
             
             {nextTopic && (
               <div className="mt-12 text-center border-t pt-8">

@@ -7,12 +7,17 @@ import { useRef } from 'react';
 interface CodeEditorProps {
   initialCode: string;
   onChange: OnChange;
+  language?: string;
 }
 
 // Ensure monaco is loaded - useful in some environments
 // loader.init().then(monaco => { /* ... potentially configure monaco ... */ });
 
-export default function CodeEditor({ initialCode, onChange }: CodeEditorProps) {
+export default function CodeEditor({
+  initialCode,
+  onChange,
+  language = "python", // <-- ADD THIS
+}: CodeEditorProps) {
   const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
 
   
@@ -25,7 +30,7 @@ export default function CodeEditor({ initialCode, onChange }: CodeEditorProps) {
     <div className="rounded-md border border-gray-300 overflow-hidden">
       <Editor
         height="300px"
-        language="python"
+        language={language}
         theme="vs-dark"
         defaultValue={initialCode}
         onChange={onChange}

@@ -7,6 +7,7 @@ import UserProgressBar from './UserProgressBar';
 import NotificationBell from './NotificationBell';
 import GlobalSearch from './GlobalSearch';
 import UserXP from './UserXP';
+import { CourseSwitcher } from './CourseSwitcher';
 
 export default function TopBar() {
   return (
@@ -25,6 +26,7 @@ export default function TopBar() {
             {/* --- END OF CHANGE --- */}
             <span>Codita</span>
         </Link>
+        <CourseSwitcher />
 
         <UserProgressBar />
       </div>

@@ -42,13 +42,15 @@ async function getTopicPageData(supabase: SupabaseClient, topicId: string, userI
         advancedTestQuestionsRes,
         profileRes
     ] = await Promise.all([
-        supabase.from('topics').select('id, title, has_assignment, has_test, mark_complete').eq('id', topicId).single(),
+        // --- 1. Fetch Topic with its language ---
+        supabase.from('topics').select('id, title, has_assignment, has_test, mark_complete, languages(name, version)').eq('id', topicId).single(),
         supabase.from('content_blocks').select('*').eq('topic_id', topicId).order('order_number'),
         supabase.from('user_topic_progress').select('*').eq('user_id', userId).eq('topic_id', topicId).single(),
         supabase.from('user_roadmap_topics').select('sequence, topics(id, title)').eq('user_id', userId).order('sequence'),
-        supabase.from('tests').select('test_questions(questions(*))').eq('topic_id', topicId).eq('test_type', 'assignment').single(),
-        supabase.from('tests').select('test_questions(questions(*))').eq('topic_id', topicId).eq('test_type', 'basic').single(),
-        supabase.from('tests').select('test_questions(questions(*))').eq('topic_id', topicId).eq('test_type', 'advanced').single(),
+        // --- 2. Fetch Questions with their languages ---
+        supabase.from('tests').select('test_questions(questions(*, languages(name, version)))').eq('topic_id', topicId).eq('test_type', 'assignment').single(),
+        supabase.from('tests').select('test_questions(questions(*, languages(name, version)))').eq('topic_id', topicId).eq('test_type', 'basic').single(),
+        supabase.from('tests').select('test_questions(questions(*, languages(name, version)))').eq('topic_id', topicId).eq('test_type', 'advanced').single(),
         supabase.from('profiles').select('learning_style').eq('id', userId).single()
     ]);
 
@@ -90,10 +92,19 @@ async function getTopicPageData(supabase: SupabaseClient, topicId: string, userI
     const roadmap = (roadmapRes.data as RoadmapItem[]) || [];
     const currentTopicIndex = roadmap.findIndex((item: RoadmapItem) => getTopicFromRoadmapItem(item)?.id === topicId);
     
+    const rawTopic = topicRes.data;
+    const normalizedTopic = {
+        ...rawTopic,
+        // Supabase may return languages as an array from the join; normalize to a single object with strings
+        languages: Array.isArray(rawTopic?.languages)
+            ? (rawTopic.languages[0] ?? { name: '', version: '' })
+            : (rawTopic?.languages ?? { name: '', version: '' })
+    };
+
     return {
         notFound: false,
         data: {
-            topic: topicRes.data,
+            topic: normalizedTopic,
             contentBlocks,
             assignmentQuestions,
             testQuestions: basicTestQuestions,

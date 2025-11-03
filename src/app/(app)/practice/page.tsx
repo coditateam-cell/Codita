@@ -129,9 +129,11 @@ export default function PracticePage() {
       <Toaster richColors />
       <Card>
         <CardHeader>
-          <CardTitle>Practice Question Bank</CardTitle>
-          <CardDescription>Hone your skills by filtering questions and tracking your progress.</CardDescription>
-        </CardHeader>
+          <CardTitle>Practice Question Bank</CardTitle>
+          <CardDescription>
+            Practice questions from your active career path. Use the filters to drill down.
+          </CardDescription>
+        </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
             <StatCard title="Total Attempted" value={stats.total} />
@@ -215,7 +217,7 @@ export default function PracticePage() {
       <PracticeQuestionDialog
         isOpen={!!selectedQuestion}
         onOpenChange={(isOpen) => !isOpen && setSelectedQuestion(null)}
-        question={selectedQuestion}
+        question={selectedQuestion as any}
         onAttempt={handleAttempt}
       />
     </div>

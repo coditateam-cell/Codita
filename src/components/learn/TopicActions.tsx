@@ -15,7 +15,16 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { materialDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
 // --- Type Definitions ---
-type Question = { id: string; question_type: 'theory' | 'coding'; question_text: string; options: { [key: string]: string }; correct_answer: string; explanation: string; code_stub?: string | null; };
+type Question = {
+  id: string;
+  question_type: 'theory' | 'coding';
+  question_text: string;
+  options: { [key: string]: string };
+  correct_answer: string;
+  explanation: string;
+  code_stub?: string | null;
+  languages: { name: string; version: string } | null; // <-- ADD THIS
+};
 type TopicProgress = { assignment_completed?: boolean; level?: string | null; };
 type TestResult = { question: Question; userAnswer: string; isCorrect: boolean; };
 type TestType = 'assignment' | 'basic' | 'advanced';
@@ -36,6 +45,8 @@ interface TopicActionsProps {
   advancedTestQuestions: Question[];
   topicProgress: TopicProgress | null;
   allowManualComplete: boolean;
+  defaultLanguageName: string;
+  defaultLanguageVersion: string;
 }
 
 const formatTime = (seconds: number) => {
@@ -89,7 +100,17 @@ function ReviewCodeBlock({ result }: { result: TestResult }) {
 }
 // ...
 
-export default function TopicActions({ topic, topicId, assignmentQuestions, testQuestions, advancedTestQuestions, topicProgress,allowManualComplete,}: TopicActionsProps) {
+export default function TopicActions({
+  topic,
+  topicId,
+  assignmentQuestions,
+  testQuestions,
+  advancedTestQuestions,
+  topicProgress,
+  allowManualComplete,
+  defaultLanguageName, // <-- ADD THIS
+  defaultLanguageVersion, // <-- ADD THIS
+}: TopicActionsProps) {
   const router = useRouter();
   const [activeModal, setActiveModal] = useState<'assignment' | 'basic' | 'advanced' | null>(null);
   const [testStage, setTestStage] = useState<'progress' | 'results'>('progress');
@@ -336,15 +357,19 @@ export default function TopicActions({ topic, topicId, assignmentQuestions, test
                             isSubmitted={false} 
                             isCorrect={null} 
                         />
-                    ) : (
-                        <InteractiveCodingQuestion
-                            key={currentQuestion.id} // And add key here
-                            questionText={currentQuestion.question_text} 
-                            initialCode={answers[currentQuestion.id] || currentQuestion.code_stub || ''} 
-                            onCodeChange={(code) => handleAnswerChange(currentQuestion.id, code)} 
-                        />
-                    )
-                ) : <div className="flex h-full items-center justify-center"><p className="text-muted-foreground">Loading question...</p></div>}
+    ) : (
+                        <InteractiveCodingQuestion
+                            key={currentQuestion.id} // And add key here
+                            questionText={currentQuestion.question_text} 
+                           initialCode={answers[currentQuestion.id] || currentQuestion.code_stub || ''} 
+                            onCodeChange={(code) => handleAnswerChange(currentQuestion.id, code)}
+                            // --- START FIX ---
+                            languageName={currentQuestion.languages?.name || defaultLanguageName}
+                            languageVersion={currentQuestion.languages?.version || defaultLanguageVersion}
+                            // --- END FIX ---
+                        />
+                    )
+) : <div className="flex h-full items-center justify-center"><p className="text-muted-foreground">Loading question...</p></div>}
               </div>
               <DialogFooter className="justify-between border-t pt-4">
                 <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)} disabled={currentQuestionIndex === 0}>

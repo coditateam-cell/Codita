@@ -18,6 +18,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea"; // Using Textarea for description
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Card,
   CardContent,
   CardDescription,
@@ -28,10 +35,14 @@ import { PlusCircle } from "lucide-react";
 import { Tables } from "@/types/supabase";
 
 // Our new type from the generated file
+// Our new type from the generated file
+// Our new type from the generated file
 type CareerPath = Pick<
-  Tables<"career_paths">, 
+  Tables<"career_paths">,
   "id" | "title" | "description" | "is_featured"
->;
+> & {
+  path_type: "LANGUAGE" | "CAREER";
+};
 
 interface CareerPathManagerProps {
   initialPaths: CareerPath[];
@@ -43,7 +54,10 @@ export function CareerPathManager({ initialPaths }: CareerPathManagerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [newTitle, setNewTitle] = useState("");
-  const [newDescription, setNewDescription] = useState("");
+  const [newDescription, setNewDescription] = useState("")
+  const [newPathType, setNewPathType] = useState<"LANGUAGE" | "CAREER">(
+    "CAREER"
+  );
 
   const handleAddPath = async () => {
     if (!newTitle) {
@@ -57,8 +71,9 @@ export function CareerPathManager({ initialPaths }: CareerPathManagerProps) {
       .insert({
         title: newTitle,
         description: newDescription || null,
+        path_type: newPathType, // <-- ADD THIS
       })
-      .select("id, title, description, is_featured")
+      .select("id, title, description, is_featured, path_type") // <-- UPDATE THIS
       .single();
 
     if (error) {
@@ -68,6 +83,7 @@ export function CareerPathManager({ initialPaths }: CareerPathManagerProps) {
       setPaths([...paths, data]);
       setNewTitle("");
       setNewDescription("");
+      setNewPathType("CAREER");
       setIsOpen(false);
     }
     setIsLoading(false);
@@ -120,7 +136,35 @@ export function CareerPathManager({ initialPaths }: CareerPathManagerProps) {
                   placeholder="A brief description (optional)"
                 />
               </div>
+              </div>
+            {/* --- ADD NEW BLOCK START --- */}
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="path-type" className="text-right">
+                Path Type
+              </Label>
+              <Select
+                value={newPathType}
+                onValueChange={(value: "LANGUAGE" | "CAREER") =>
+                  setNewPathType(value)
+                }
+              >
+                <SelectTrigger className="col-span-3" id="path-type">
+                  <SelectValue placeholder="Select type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CAREER">
+                    CAREER (e.g., Web Dev)
+                  </SelectItem>
+                  <SelectItem value="LANGUAGE">
+                    LANGUAGE (e.g., Learn Python)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+            {/* --- ADD NEW BLOCK END --- */}
+          
+            
+            
             <DialogFooter>
               <Button 
                 type="submit" 
@@ -140,11 +184,16 @@ export function CareerPathManager({ initialPaths }: CareerPathManagerProps) {
           <ul className="divide-y">
             {paths.map((path) => (
               <li key={path.id} className="flex flex-col py-3">
-                <span className="font-medium">{path.title}</span>
-                <p className="text-sm text-muted-foreground">
-                  {path.description}
-                </p>
-              </li>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{path.title}</span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        {path.path_type}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {path.description}
+                    </p>
+                  </li>
             ))}
           </ul>
         )}
