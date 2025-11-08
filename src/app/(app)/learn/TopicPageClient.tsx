@@ -179,6 +179,8 @@ export default function TopicPageClient({
     advancedTestQuestions={advancedTestQuestions ?? []}
     topicProgress={topicProgress}
     allowManualComplete={!!topic.mark_complete}
+    defaultLanguageName={languageName}
+    defaultLanguageVersion={languageVersion}
   />
 )}
             

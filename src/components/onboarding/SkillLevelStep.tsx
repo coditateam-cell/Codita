@@ -1,59 +1,62 @@
-// src/components/onboarding/SkillLevelStep.tsx
 "use client";
 
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider"; // You may need to install this: npx shadcn-ui@latest add slider
+import { Slider } from "@/components/ui/slider";
 
+// --- 1. Define the new Mapping type ---
+type LevelMapping = {
+  knowledge_level: number;
+  level_title: string | null;
+  level_description: string | null;
+};
+
+// --- 2. Update the Props interface ---
+// This component now renders ONE slider for a GROUP
 interface SkillLevelStepProps {
-  // We pass in the skills linked to the path
-  skills: Array<{ id: string; name: string }>;
-  
-  // This is the knowledgeLevels state object, e.g., { "html": 1, "css": 1 }
-  values: Record<string, number>;
-  
-  // This is the function to update the state in the parent wizard
-  onChange: (newValues: Record<string, number>) => void;
+  question: string; // The "tag" (e.g., "Python Programming")
+  mappings: LevelMapping[];
+  value: number;
+  onChange: (newValue: number) => void;
 }
 
 export default function SkillLevelStep({
-  skills,
-  values,
+  question,
+  mappings,
+  value,
   onChange,
 }: SkillLevelStepProps) {
-  
-  // This function updates only the specific skill that was changed
-  const handleValueChange = (skillName: string, newValue: number) => {
-    onChange({
-      ...values,
-      [skillName]: newValue,
-    });
-  };
+
+  // --- 3. Find the text for the current slider value ---
+  const currentLevel = value || 1;
+  const currentMapping = mappings.find(
+    (m) => m.knowledge_level === currentLevel
+  );
 
   return (
-    <div className="space-y-8 p-4">
-      {skills.map((skill) => (
-        <div key={skill.id} className="grid gap-4">
-          <div className="flex items-center justify-between">
-            <Label htmlFor={skill.id} className="text-lg text-slate-200">
-              {skill.name}
-            </Label>
-            <span className="font-semibold text-blue-300">
-              Level {values[skill.name.toLowerCase()] || 1} / 8
-            </span>
-          </div>
-          <Slider
-            id={skill.id}
-            min={1}
-            max={8}
-            step={1}
-            value={[values[skill.name.toLowerCase()] || 1]}
-            onValueChange={(newVal: number[]) =>
-              handleValueChange(skill.name.toLowerCase(), newVal[0])
-            }
-            className="[&_[role=slider]]:bg-blue-500 [&_[role=slider]]:h-5 [&_[role=slider]]:w-5"
-          />
-        </div>
-      ))}
+    // This is no longer a map, just a single div
+    <div className="grid gap-4">
+      <div className="flex items-center justify-between">
+        <Label htmlFor={question} className="text-lg text-slate-200">
+          {question}
+        </Label>
+        <span className="font-semibold text-blue-300">
+          {currentMapping?.level_title || `Level ${currentLevel}`} / 8
+        </span>
+      </div>
+      <Slider
+        id={question}
+        min={1}
+        max={8}
+        step={1}
+        value={[currentLevel]}
+        onValueChange={(newVal: number[]) => onChange(newVal[0])}
+        className="[&_[role=slider]]:bg-blue-500 [&_[role=slider]]:h-5 [&_[role=slider]]:w-5"
+      />
+      {currentMapping?.level_description && (
+        <p className="text-sm text-slate-400 pl-1">
+          {currentMapping.level_description}
+        </p>
+      )}
     </div>
   );
 }

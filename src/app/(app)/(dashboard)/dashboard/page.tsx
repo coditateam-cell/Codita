@@ -21,10 +21,10 @@ export default async function DashboardPage() {
   await supabase.rpc('update_daily_progress_and_streak', { p_user_id: user.id });
 
   const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('full_name, username, knowledge_level, current_streak')
-    .eq('id', user.id)
-    .single();
+    .from('profiles')
+    .select('full_name, username, knowledge_level, current_streak, active_enrollment_id') // <-- ADD active_enrollment_id
+    .eq('id', user.id)
+    .single();
 
   if (profileError) {
     console.error("Error fetching profile:", profileError);
@@ -32,11 +32,13 @@ export default async function DashboardPage() {
   }
 
   if (!profile?.username) {
-    redirect('/complete-profile');
-  }
-  if (!profile?.knowledge_level) {
-    redirect('/onboarding');
-  }
+    redirect('/complete-profile');
+  }
+  // --- THIS IS THE FIX ---
+  if (!profile?.active_enrollment_id) {
+    // If they don't have an active course, send them to the catalog
+    redirect('/courses');
+  }
   
   const { data: rawRoadmapData, error: roadmapError } = await supabase
     .from('user_roadmap_topics')

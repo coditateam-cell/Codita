@@ -158,20 +158,21 @@ export async function POST(request: Request) {
 
         console.log(`[LOG] ... processing skill "${skill.name}" at level ${userLevel}`);
         
-        // 3. Find the topic list for this skill at this level
-        const { data: mapping, error: skillMapError } = await supabase
-          .from("skill_module_mapping")
-          .select("topic_ids_list")
-          .eq("skill_id", skill.id)
-          .eq("knowledge_level", userLevel)
-          .single();
-        
-        if (skillMapError || !mapping) {
-           console.warn(`[WARN] No skill_module_mapping found for skill_id=${skill.id} and level=${userLevel}`);
-           continue;
-        }
+        // 3. Find topic lists for this skill AT OR ABOVE the user's level
+        const { data: mappings, error: skillMapError } = await supabase
+          .from("skill_module_mapping")
+          .select("topic_ids_list")
+          .eq("skill_id", skill.id)
+          .gte("knowledge_level", userLevel) // <-- THIS IS THE FIX
+          .order("knowledge_level", { ascending: true }); // Ensure topics are in order
+if (skillMapError || !mappings || mappings.length === 0) {
+           console.warn(`[WARN] No skill_module_mapping found for skill_id=${skill.id} at or above level=${userLevel}`);
+           continue;
+        }
 
-        allTopicIdsForRoadmap.push(...mapping.topic_ids_list);
+        // Flatten all the topic lists from all future levels
+        const topicLists = mappings.map(m => m.topic_ids_list);
+        allTopicIdsForRoadmap.push(...topicLists.flat());
       }
       
       // 4. Fetch all topics for the entire roadmap
