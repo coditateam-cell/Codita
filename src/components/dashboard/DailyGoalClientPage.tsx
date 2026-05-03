@@ -1,9 +1,8 @@
-// src/components/dashboard/DailyGoalClientPage.tsx (Corrected - No calendar, no incorrect useMemo)
+// src/components/dashboard/DailyGoalClientPage.tsx (Upgraded for Phase 2)
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle2, Circle, XCircle, Target, Trophy, TrendingUp } from "lucide-react"; // Removed CalendarIcon
-// Removed Calendar import
+import { CheckCircle2, Circle, XCircle, Target, Trophy, TrendingUp } from "lucide-react";
 import { format, parseISO } from 'date-fns';
 import Link from "next/link";
 
@@ -13,17 +12,18 @@ type Schedule = { start: string | null; end: string | null; };
 type DailyProgress = { log_date: string; completed: boolean; };
 
 interface DailyGoalClientPageProps {
+  // --- NEW PROP ---
+  activeCourseTitle: string;
+  // ---
   todaysGoal: Goal;
   yesterdaysGoal: Goal;
   tomorrowsGoal: Goal;
   streak: number;
   schedule: Schedule;
-  dailyProgress: DailyProgress[]; // Still needed for modifiers if calendar were present
+  dailyProgress: DailyProgress[];
 }
 
-// GoalTopicList component remains the same...
 const GoalTopicList = ({ topics }: { topics: Topic[] }) => {
-    // ... (content of GoalTopicList)
     if (topics.length === 0) {
         return <p className="text-lg font-medium text-gray-500 dark:text-gray-400">Nothing scheduled!</p>;
     }
@@ -47,18 +47,14 @@ const GoalTopicList = ({ topics }: { topics: Topic[] }) => {
 
 
 export default function DailyGoalClientPage({
+  activeCourseTitle, // Use the new prop
   todaysGoal,
   yesterdaysGoal,
   tomorrowsGoal,
   streak,
   schedule,
-  dailyProgress // Prop remains for potential future use or if other logic depends on it
+  dailyProgress
 }: DailyGoalClientPageProps) {
-
-  // Modifiers related to the calendar can be kept or removed; they aren't used currently.
-  const completedDays = new Set(dailyProgress.filter(p => p.completed).map(p => p.log_date));
-
-  // !!! REMOVED the incorrect useMemo hook for hasActivity !!!
 
   return (
     <div className="p-6 lg:p-8 flex flex-col gap-8">
@@ -80,12 +76,14 @@ export default function DailyGoalClientPage({
 
         <Card className="lg:col-span-2 bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-blue-900/50 dark:to-indigo-900/50 border-blue-200 dark:border-blue-800">
           <CardHeader>
+            {/* --- UPDATE: Title is now dynamic --- */}
             <CardTitle className="flex items-center gap-2 text-blue-800 dark:text-blue-200">
-                <Target className="h-6 w-6" />
-                <span>Today&apos;s Focus</span>
+              <Target className="h-6 w-6" />
+              <span>{activeCourseTitle}</span>
             </CardTitle>
+            {/* --- END OF UPDATE --- */}
             <CardDescription>
-                Here&apos;s what&apos;s on the agenda for today. Let&apos;s get it done!
+              Here&apos;s what&apos;s on the agenda for today. Let&apos;s get it done!
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -129,9 +127,6 @@ export default function DailyGoalClientPage({
           </CardContent>
         </Card>
       </div>
-
-      {/* Calendar View (Removed) */}
-      {/* The section previously containing the calendar is now gone */}
     </div>
   );
 }

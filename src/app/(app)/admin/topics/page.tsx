@@ -39,7 +39,7 @@ export default async function AdminTopicsPage() {
           <div>
             <CardTitle>Manage Topics (Dusters)</CardTitle>
             <CardDescription>
-              All the individual lessons ("Dusters") in your database.
+              All the individual lessons (&quot;Dusters&quot;) in your database.
             </CardDescription>
           </div>
           <Button asChild>

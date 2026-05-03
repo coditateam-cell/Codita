@@ -1,4 +1,4 @@
-// src/app/(app)/(dashboard)/roadmap/page.tsx
+// src/app/(app)/(dashboard)/roadmap/page.tsx (Production Ready)
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from 'next/link';
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 
 export const dynamic = 'force-dynamic';
 
-// --- 1. DEFINE THE NEW SHAPE OF OUR DATA ---
+// --- 1. DEFINE RIGOROUS TYPES ---
 type Topic = {
   id: string;
   title: string;
@@ -19,8 +19,21 @@ type SkillModule = {
   topics: Topic[];
 };
 
-// This type helps us group the topics
 type GroupedRoadmap = Record<string, SkillModule>;
+
+// Define the interface for the Supabase join result
+interface RoadmapResponse {
+  sequence: number;
+  topics: {
+    id: string;
+    title: string;
+    description: string | null;
+    skill_modules: {
+      id: string;
+      name: string;
+    } | null;
+  } | null;
+}
 
 export default async function RoadmapPage() {
   const supabase = await createServer();
@@ -30,7 +43,7 @@ export default async function RoadmapPage() {
     return redirect('/login');
   }
 
-  // --- 2. UPDATE THE QUERY ---
+  // 2. Fetch User Roadmap
   const { data: userRoadmapData, error } = await supabase
     .from('user_roadmap_topics')
     .select(`
@@ -49,18 +62,41 @@ export default async function RoadmapPage() {
     console.error('Error fetching roadmap:', error);
     return <p className="text-center text-red-500">Could not load your roadmap.</p>;
   }
+  
+  // 3. Fetch active course title
+  const { data: profileData } = await supabase
+    .from('profiles')
+    .select('active_course_id')
+    .eq('id', user.id)
+    .single();
 
-  // --- 3. GROUP BY SKILL MODULE ---
-  const groupedRoadmap = userRoadmapData?.reduce((acc, item) => {
-    const topic = (item as any).topics;
-    const module = topic?.skill_modules;
+  let activeCourseTitle = "Your Personalized Roadmap";
+  if (profileData?.active_course_id) {
+    const { data: pathData } = await supabase
+      .from('career_paths')
+      .select('title')
+      .eq('id', profileData.active_course_id)
+      .single();
+    
+    if (pathData) {
+      activeCourseTitle = pathData.title;
+    }
+  }
 
-    if (topic && module) {
-      if (!acc[module.id]) {
-        // We use the module name as the key for simplicity in sorting
-        acc[module.id] = { id: module.id, name: module.name, topics: [] };
+  // 4. GROUP BY SKILL MODULE
+  // FIX: Cast to unknown then to our specific interface to avoid 'any'
+  const roadmapItems = (userRoadmapData as unknown as RoadmapResponse[]) || [];
+
+  const groupedRoadmap = roadmapItems.reduce((acc, item) => {
+    const topic = item.topics;
+    // FIX: Renamed variable from 'module' to 'skillModule' to avoid Next.js reserved keyword
+    const skillModule = topic?.skill_modules;
+
+    if (topic && skillModule) {
+      if (!acc[skillModule.id]) {
+        acc[skillModule.id] = { id: skillModule.id, name: skillModule.name, topics: [] };
       }
-      acc[module.id].topics.push({ 
+      acc[skillModule.id].topics.push({ 
         id: topic.id, 
         title: topic.title, 
         description: topic.description 
@@ -69,17 +105,17 @@ export default async function RoadmapPage() {
     return acc;
   }, {} as GroupedRoadmap);
 
-  // We don't need to sort by order_number anymore, as the query already does
-  const mainModules = groupedRoadmap ? Object.values(groupedRoadmap) : [];
+  const mainModules = Object.values(groupedRoadmap);
 
   return (
     <main className="p-6 lg:p-10">
       <div className="relative mb-8 text-center">
-        <h1 className="text-4xl font-bold">Your Personalized Roadmap</h1>
-        <p className="text-muted-foreground mt-2">This is your custom learning path. Let's get started!</p>
+        <h1 className="text-4xl font-bold">{activeCourseTitle}</h1>
+        <p className="text-muted-foreground mt-2">This is your custom learning path. Let&apos;s get started!</p>
+        
         <div className="absolute top-0 right-0">
           <Button variant="outline" asChild>
-            <Link href="/courses">Change Course</Link>
+            <Link href="/customize-roadmap">Customize Roadmap</Link>
           </Button>
         </div>
       </div>
@@ -94,26 +130,17 @@ export default async function RoadmapPage() {
       ) : (
         <div className="max-w-3xl mx-auto">
           <ul className="space-y-4">
-            {/* --- 4. UPDATE THE LOOP --- */}
-            {mainModules.map((module, index) => (
-              <li key={module.id} className="p-6 border rounded-lg bg-card shadow-sm">
+            {mainModules.map((skillModuleItem, index) => (
+              <li key={skillModuleItem.id} className="p-6 border rounded-lg bg-card shadow-sm">
                 <div className="flex items-center gap-4">
                   <div className="flex-shrink-0 w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center font-bold text-xl">
                     {index + 1}
                   </div>
                   <div>
-                    <h2 className="text-xl font-bold">{module.name}</h2>
-                    <p className="text-muted-foreground">Contains {module.topics.length} sub-topics</p>
+                    <h2 className="text-xl font-bold">{skillModuleItem.name}</h2>
+                    <p className="text-muted-foreground">Contains {skillModuleItem.topics.length} sub-topics</p>
                   </div>
                 </div>
-                {/* Optional: You can add a sub-list of topics here if you want */}
-                {/*
-                <ul className="mt-4 pl-16 space-y-2">
-                  {module.topics.map(topic => (
-                    <li key={topic.id} className="text-muted-foreground">{topic.title}</li>
-                  ))}
-                </ul>
-                */}
               </li>
             ))}
           </ul>

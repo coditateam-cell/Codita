@@ -40,9 +40,9 @@ export default async function AdminMappingsPage() {
       <p className="text-muted-foreground mb-6">
         This is the control center for designing your courses.
         <br />
-        <b>Step 1:</b> Use 'Course Blueprints' to define the skills in each path.
+        <b>Step 1:</b> Use &apos;Course Blueprints&apos; to define the skills in each path.
         <br />
-        <b>Step 2:</b> Use 'Skill Roadmaps' to define the topics for each skill level.
+        <b>Step 2:</b> Use &apos;Skill Roadmaps&apos; to define the topics for each skill level.
       </p>
 
       <MappingClientPage

@@ -96,8 +96,8 @@ export default function CompleteProfileForm() {
         const data = await response.json();
 
         if (response.ok) {
-            toast.success("Profile created! Let's personalize your learning path.");
-            router.push('/onboarding');
+            toast.success("Profile created! Let's choose your learning path.");
+            router.push('/courses');
         } else {
             toast.error(data.error || "An error occurred.");
         }

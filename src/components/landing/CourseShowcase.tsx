@@ -66,7 +66,7 @@ export function CourseShowcase() {
             Explore Our Learning Paths
           </h2>
           <p className="text-lg md:text-xl text-muted-foreground text-center mb-12 max-w-3xl mx-auto">
-            From "Hello, World!" to your first major project, we have a path
+            From &quot;Hello, World!&quot; to your first major project, we have a path
             for every goal.
           </p>
         </ScrollReveal>

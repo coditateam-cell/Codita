@@ -24,46 +24,46 @@ interface ActiveTestSessionProps {
 }
 
 const formatTime = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 
 // ...
 function ReviewCodeBlock({ result }: { result: TestResult }) {
-    const isCorrect = result.isCorrect;
-    return (
-        <div className="space-y-6">
-            {/* --- ADD THIS SECTION --- */}
-            <div
-              className={`flex items-start gap-3 rounded-lg p-4 text-sm
+  const isCorrect = result.isCorrect;
+  return (
+    <div className="space-y-6">
+      {/* --- ADD THIS SECTION --- */}
+      <div
+        className={`flex items-start gap-3 rounded-lg p-4 text-sm
                 ${isCorrect ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'} `}
-            >
-              {isCorrect ? <CheckCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-green-600" /> : <XCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-red-600" />}
-              <div>
-                <p className="font-bold text-base">{isCorrect ? 'Correct!' : 'Incorrect.'}</p>
-              </div>
-            </div>
-            {/* --- END OF ADDED SECTION --- */}
-
-            <p className="font-medium whitespace-pre-wrap">{result.question.question_text}</p>
-            {!result.isCorrect && (
-                <div>
-                    <p className="text-sm font-semibold text-orange-500 mb-2">Your Output:</p>
-                    <pre className="p-3 rounded-md bg-gray-900 text-white text-xs whitespace-pre-wrap">{result.userOutput || '(No output)'}</pre>
-                </div>
-            )}
-            <div>
-                <p className="text-sm font-semibold text-red-600 mb-2">Your Submission:</p>
-                <div className="rounded-md overflow-hidden border"><SyntaxHighlighter language="python" style={materialDark} customStyle={{ margin: 0 }}>{result.userAnswer || '// No code submitted.'}</SyntaxHighlighter></div>
-            </div>
-            <div>
-                <p className="text-sm font-semibold text-green-600 mb-2">Correct Solution:</p>
-                 <div className="rounded-md overflow-hidden border"><SyntaxHighlighter language="python" style={materialDark} customStyle={{ margin: 0 }}>{result.question.correct_answer}</SyntaxHighlighter></div>
-            </div>
-            {result.question.explanation && (<div className="mt-4 p-4 bg-muted/50 rounded-md"><p className="font-bold text-sm">Explanation</p><p className="text-sm mt-1 italic">{result.question.explanation}</p></div>)}
+      >
+        {isCorrect ? <CheckCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-green-600" /> : <XCircle className="h-5 w-5 flex-shrink-0 mt-0.5 text-red-600" />}
+        <div>
+          <p className="font-bold text-base">{isCorrect ? 'Correct!' : 'Incorrect.'}</p>
         </div>
-    );
+      </div>
+      {/* --- END OF ADDED SECTION --- */}
+
+      <p className="font-medium whitespace-pre-wrap">{result.question.question_text}</p>
+      {!result.isCorrect && (
+        <div>
+          <p className="text-sm font-semibold text-orange-500 mb-2">Your Output:</p>
+          <pre className="p-3 rounded-md bg-gray-900 text-white text-xs whitespace-pre-wrap">{result.userOutput || '(No output)'}</pre>
+        </div>
+      )}
+      <div>
+        <p className="text-sm font-semibold text-red-600 mb-2">Your Submission:</p>
+        <div className="rounded-md overflow-hidden border"><SyntaxHighlighter language="python" style={materialDark} customStyle={{ margin: 0 }}>{result.userAnswer || '// No code submitted.'}</SyntaxHighlighter></div>
+      </div>
+      <div>
+        <p className="text-sm font-semibold text-green-600 mb-2">Correct Solution:</p>
+        <div className="rounded-md overflow-hidden border"><SyntaxHighlighter language="python" style={materialDark} customStyle={{ margin: 0 }}>{result.question.correct_answer}</SyntaxHighlighter></div>
+      </div>
+      {result.question.explanation && (<div className="mt-4 p-4 bg-muted/50 rounded-md"><p className="font-bold text-sm">Explanation</p><p className="text-sm mt-1 italic">{result.question.explanation}</p></div>)}
+    </div>
+  );
 }
 // ...
 
@@ -83,7 +83,7 @@ export default function ActiveTestSession({ questions, onFinish }: ActiveTestSes
   const handleGradeSubmission = useCallback(async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
-    
+
     const timeTaken = (20 * 60) - timeLeft;
 
     const allQuestionIds = questions.map(q => q.id);
@@ -137,64 +137,64 @@ export default function ActiveTestSession({ questions, onFinish }: ActiveTestSes
 
   if (testStage === 'results' && testReport) {
     return (
-        <Dialog open={true} onOpenChange={() => {}}>
-            <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
-                 {resultsView === 'summary' ? (
-                    <>
-                        <DialogHeader className="text-center shrink-0 m-auto space-y-4">
-                            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', delay: 0.2 }}>
-                                {testReport.passed ? <CheckCircle className="h-20 w-20 text-green-500 mx-auto" /> : <XCircle className="h-20 w-20 text-red-500 mx-auto" />}
-                            </motion.div>
-                            <DialogTitle className="text-3xl font-bold">{testReport.passed ? "You Passed!" : "Needs Improvement"}</DialogTitle>
-                            <div className="flex justify-center items-center gap-8 py-4">
-                                <div className="text-center">
-                                    <p className="text-sm text-muted-foreground">SCORE</p>
-                                    <p className="text-5xl font-bold">{testReport.score}%</p>
-                                </div>
-                                <div className="text-center">
-                                    <p className="text-sm text-muted-foreground">TIME TAKEN</p>
-                                    <p className="text-5xl font-bold">{formatTime(testReport.timeTaken)}</p>
-                                </div>
-                            </div>
-                            {testReport.xpAwarded > 0 && (
-                                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="flex items-center justify-center gap-2 text-yellow-500 font-semibold text-lg">
-                                    <Award /> +{testReport.xpAwarded} XP Awarded!
-                                </motion.div>
-                            )}
-                        </DialogHeader>
-                        <DialogFooter className="justify-center border-t pt-4">
-                            {!testReport.passed && (<Button variant="secondary" onClick={onFinish}><RefreshCw className="mr-2 h-4 w-4" /> Try a New Test</Button>)}
-                            <Button variant="outline" onClick={() => setResultsView('review')}><BookOpen className="mr-2 h-4 w-4" /> Review Answers</Button>
-                            <Button onClick={onFinish}>Done</Button>
-                        </DialogFooter>
-                    </>
-                 ) : (
-                    <>
-                        <DialogHeader>
-                          <DialogTitle>Review Your Answers</DialogTitle>
-                          <DialogDescription>Question {reviewIndex + 1} of {testReport.results.length}</DialogDescription>
-                        </DialogHeader>
-                        <div className="flex-1 overflow-y-auto p-4 border-t mt-2">
-                            {testReport.results[reviewIndex].question.question_type === 'theory' ? (
-                                <TheoryQuestion question={testReport.results[reviewIndex].question} userAnswer={testReport.results[reviewIndex].userAnswer} onAnswerChange={() => {}} isSubmitted={true} isCorrect={testReport.results[reviewIndex].isCorrect} />
-                            ) : (
-                                <ReviewCodeBlock result={testReport.results[reviewIndex]} />
-                            )}
-                        </div>
-                        <DialogFooter className="justify-between border-t pt-4">
-                            <Button variant="ghost" onClick={() => setResultsView('summary')}>Back to Summary</Button>
-                            <div className='flex gap-2'>
-                                <Button variant="outline" onClick={() => setReviewIndex(p => p - 1)} disabled={reviewIndex === 0}>Previous</Button>
-                                <Button variant="secondary" onClick={findNextMistake} disabled={reviewIndex >= (incorrectResultIndexes.at(-1) ?? -1) || incorrectResultIndexes.length === 0}>
-                                    Next Mistake <SkipForward className="ml-2 h-4 w-4"/>
-                                </Button>
-                                <Button onClick={() => setReviewIndex(p => p + 1)} disabled={reviewIndex === testReport.results.length - 1}>Next</Button>
-                            </div>
-                        </DialogFooter>
-                    </>
-                 )}
-            </DialogContent>
-        </Dialog>
+      <Dialog open={true} onOpenChange={() => { }}>
+        <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
+          {resultsView === 'summary' ? (
+            <>
+              <DialogHeader className="text-center shrink-0 m-auto space-y-4">
+                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', delay: 0.2 }}>
+                  {testReport.passed ? <CheckCircle className="h-20 w-20 text-green-500 mx-auto" /> : <XCircle className="h-20 w-20 text-red-500 mx-auto" />}
+                </motion.div>
+                <DialogTitle className="text-3xl font-bold">{testReport.passed ? "You Passed!" : "Needs Improvement"}</DialogTitle>
+                <div className="flex justify-center items-center gap-8 py-4">
+                  <div className="text-center">
+                    <p className="text-sm text-muted-foreground">SCORE</p>
+                    <p className="text-5xl font-bold">{testReport.score}%</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-sm text-muted-foreground">TIME TAKEN</p>
+                    <p className="text-5xl font-bold">{formatTime(testReport.timeTaken)}</p>
+                  </div>
+                </div>
+                {testReport.xpAwarded > 0 && (
+                  <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="flex items-center justify-center gap-2 text-yellow-500 font-semibold text-lg">
+                    <Award /> +{testReport.xpAwarded} XP Awarded!
+                  </motion.div>
+                )}
+              </DialogHeader>
+              <DialogFooter className="justify-center border-t pt-4">
+                {!testReport.passed && (<Button variant="secondary" onClick={onFinish}><RefreshCw className="mr-2 h-4 w-4" /> Try a New Test</Button>)}
+                <Button variant="outline" onClick={() => setResultsView('review')}><BookOpen className="mr-2 h-4 w-4" /> Review Answers</Button>
+                <Button onClick={onFinish}>Done</Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>Review Your Answers</DialogTitle>
+                <DialogDescription>Question {reviewIndex + 1} of {testReport.results.length}</DialogDescription>
+              </DialogHeader>
+              <div className="flex-1 overflow-y-auto p-4 border-t mt-2">
+                {testReport.results[reviewIndex].question.question_type === 'theory' ? (
+                  <TheoryQuestion question={testReport.results[reviewIndex].question} userAnswer={testReport.results[reviewIndex].userAnswer} onAnswerChange={() => { }} isSubmitted={true} isCorrect={testReport.results[reviewIndex].isCorrect} />
+                ) : (
+                  <ReviewCodeBlock result={testReport.results[reviewIndex]} />
+                )}
+              </div>
+              <DialogFooter className="justify-between border-t pt-4">
+                <Button variant="ghost" onClick={() => setResultsView('summary')}>Back to Summary</Button>
+                <div className='flex gap-2'>
+                  <Button variant="outline" onClick={() => setReviewIndex(p => p - 1)} disabled={reviewIndex === 0}>Previous</Button>
+                  <Button variant="secondary" onClick={findNextMistake} disabled={reviewIndex >= (incorrectResultIndexes.at(-1) ?? -1) || incorrectResultIndexes.length === 0}>
+                    Next Mistake <SkipForward className="ml-2 h-4 w-4" />
+                  </Button>
+                  <Button onClick={() => setReviewIndex(p => p + 1)} disabled={reviewIndex === testReport.results.length - 1}>Next</Button>
+                </div>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     );
   }
 
@@ -202,14 +202,14 @@ export default function ActiveTestSession({ questions, onFinish }: ActiveTestSes
     <Card className="animate-in fade-in-50">
       <CardHeader>
         <div className="flex justify-between items-center">
-            <div>
-                <CardTitle>Custom Test</CardTitle>
-                <CardDescription>Question {currentQuestionIndex + 1} of {questions.length}</CardDescription>
-            </div>
-            <div className="flex items-center gap-2 font-mono text-lg font-semibold bg-muted px-3 py-1 rounded-md">
-                <Timer className="h-5 w-5" />
-                {formatTime(timeLeft)}
-            </div>
+          <div>
+            <CardTitle>Custom Test</CardTitle>
+            <CardDescription>Question {currentQuestionIndex + 1} of {questions.length}</CardDescription>
+          </div>
+          <div className="flex items-center gap-2 font-mono text-lg font-semibold bg-muted px-3 py-1 rounded-md">
+            <Timer className="h-5 w-5" />
+            {formatTime(timeLeft)}
+          </div>
         </div>
       </CardHeader>
       <CardContent>
@@ -233,14 +233,14 @@ export default function ActiveTestSession({ questions, onFinish }: ActiveTestSes
           />
         )}
         <div className="flex justify-between mt-6 border-t pt-4">
-            <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)} disabled={currentQuestionIndex === 0}><ArrowLeft className="mr-2 h-4 w-4" />Previous</Button>
-            {currentQuestionIndex < questions.length - 1 ? (
-              <Button onClick={() => setCurrentQuestionIndex(p => p + 1)}>Next <ArrowRight className="ml-2 h-4 w-4"/></Button>
-            ) : (
-              <Button onClick={handleGradeSubmission} className="bg-green-600 hover:bg-green-700" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Finish & Grade Test'}
-              </Button>
-            )}
+          <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)} disabled={currentQuestionIndex === 0}><ArrowLeft className="mr-2 h-4 w-4" />Previous</Button>
+          {currentQuestionIndex < questions.length - 1 ? (
+            <Button onClick={() => setCurrentQuestionIndex(p => p + 1)}>Next <ArrowRight className="ml-2 h-4 w-4" /></Button>
+          ) : (
+            <Button onClick={handleGradeSubmission} className="bg-green-600 hover:bg-green-700" disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Finish & Grade Test'}
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

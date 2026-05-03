@@ -20,7 +20,7 @@ import CodeEditor from '@/components/learn/CodeEditor';
 import RichTextEditor from './RichTextEditor';
 import Image from 'next/image';
 
-// ... (Your MarkdownImporter component)
+// ... (Your MarkdownImporter component - No changes needed here)
 function MarkdownImporter({ topicId, learningStyle, onImport, startingOrder }: { topicId: string; learningStyle: string; onImport: (newBlocks: ContentBlock[]) => void; startingOrder: number; }) {
   const [markdown, setMarkdown] = useState('');
   const [isImporting, setIsImporting] = useState(false);
@@ -97,17 +97,15 @@ type Topic = {
   has_test: boolean; 
   auto_complete?: boolean;
   language_id?: string | null;
-  // skill_module_id is removed
   difficulty_level?: string | null;
 };
 type ContentBlock = { id: string; block_type: 'text' | 'code' | 'table' | 'image' | 'task'; block_data: Record<string, unknown>; order_number: number; learning_style: string; };
-type Language = { id: string; name: string }; // <-- Add this type
+type Language = { id: string; name: string };
 
 interface EditTopicFormProps {
   topic: Topic;
   initialContentBlocks: ContentBlock[];
-  languages: Language[]; // <-- 2. ADD languages PROP
-  // skillModules is removed
+  languages: Language[];
 }
 
 const learningStyles = [
@@ -120,7 +118,7 @@ const learningStyles = [
 export default function EditTopicForm({ 
   topic, 
   initialContentBlocks, 
-  languages // <-- 3. ACCEPT languages PROP
+  languages
 }: EditTopicFormProps) {
   const router = useRouter();
   const [topicDetails, setTopicDetails] = useState(topic);
@@ -145,11 +143,10 @@ export default function EditTopicForm({
   const handleSaveTopic = async () => {
     setIsSaving(true);
     try {
-      // We only send fields that are in the 'topics' table
       const { id, title, category, order_number, has_assignment, has_test, auto_complete, language_id, difficulty_level } = topicDetails;
       const dataToSave = {
         title,
-        category, // This field seems to be in your form, but not in the DB schema
+        category,
         order_number,
         has_assignment,
         has_test,
@@ -159,20 +156,20 @@ export default function EditTopicForm({
       };
 
       const apiEndpoint = topic.id === 'new' 
-        ? '/api/admin/topics' // Your 'new' page should probably call a different route or this one with POST
+        ? '/api/admin/topics'
         : `/api/admin/topics/${topic.id}`;
       
-      const method = topic.id === 'new' ? 'POST' : 'POST'; // Your API uses POST for update
+      const method = topic.id === 'new' ? 'POST' : 'POST';
 
       await fetch(apiEndpoint, {
         method: method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(dataToSave), // Send the cleaned data
+        body: JSON.stringify(dataToSave),
       });
       toast.success("Topic details saved!");
-      router.refresh(); // Refresh server components
+      router.refresh();
       if (topic.id === 'new') {
-        router.push('/admin/topics'); // Redirect after creation
+        router.push('/admin/topics');
       }
     } catch {
       toast.error("Error saving topic details.");
@@ -181,7 +178,6 @@ export default function EditTopicForm({
     }
   };
 
-  // ... (Your handleAddBlock, handleImageUpload, openEditDialog, handleUpdateBlock, handleDeleteBlock functions)
   const handleAddBlock = async (type: ContentBlock['block_type'], data?: Record<string, unknown>) => {
     const blocksForCurrentStyle = contentBlocks.filter(b => b.learning_style === activeTab);
     const newOrderNumber = blocksForCurrentStyle.length > 0 ? Math.max(...blocksForCurrentStyle.map(b => b.order_number)) + 1 : 1;
@@ -276,7 +272,6 @@ export default function EditTopicForm({
 
   return (
     <div className="space-y-8">
-      {/* ... (Your "Back to Dashboard" link) ... */}
       <Link href="/admin/topics" className="flex items-center text-sm text-muted-foreground hover:text-foreground mb-4">
         <ArrowLeft className="h-4 w-4 mr-1" />
         Back to Topics
@@ -301,7 +296,7 @@ export default function EditTopicForm({
                   <ContentBlockRenderer 
                     key={block.id} 
                     block={block} 
-                    languageName={currentLanguageName} // <-- 5. PASS PROP HERE
+                    languageName={currentLanguageName}
                   />
                 ))}
               </div>
@@ -318,17 +313,18 @@ export default function EditTopicForm({
         <div className="lg:col-span-2 space-y-8">
           <Card>
             <CardHeader><CardTitle>Topic Details</CardTitle></CardHeader>
-            {/* 6. USE THE NEW 3-COLUMN LAYOUT */}
             <CardContent className="grid md:grid-cols-3 gap-6">
               {/* --- COLUMN 1 --- */}
               <div className="space-y-4">
                 <div>
                   <Label htmlFor="title">Title</Label>
-                  <Input id="title" value={topicDetails.title} onChange={handleTopicChange} />
+                  {/* FIX: Add fallback to empty string */}
+                  <Input id="title" value={topicDetails.title || ''} onChange={handleTopicChange} />
                 </div>
                 <div>
                   <Label htmlFor="category">Category</Label>
-                  <Input id="category" value={topicDetails.category} onChange={handleTopicChange} />
+                  {/* FIX: Add fallback to empty string (Likely culprit for your error) */}
+                  <Input id="category" value={topicDetails.category || ''} onChange={handleTopicChange} />
                 </div>
               </div>
 
@@ -354,7 +350,6 @@ export default function EditTopicForm({
                     </SelectContent>
                   </Select>
                 </div>
-                {/* SKILL MODULE DROPDOWN IS REMOVED */}
                 <div>
                   <Label htmlFor="difficulty_level">Difficulty</Label>
                   <Select
@@ -379,7 +374,8 @@ export default function EditTopicForm({
               <div className="space-y-4">
                 <div>
                   <Label htmlFor="order_number">Order Number</Label>
-                  <Input id="order_number" type="number" value={topicDetails.order_number} onChange={handleTopicChange} />
+                  {/* FIX: Add fallback for number input */}
+                  <Input id="order_number" type="number" value={topicDetails.order_number ?? ''} onChange={handleTopicChange} />
                 </div>
               </div>
             </CardContent>
@@ -403,7 +399,6 @@ export default function EditTopicForm({
                         <div key={block.id} onClick={() => openEditDialog(block)} className="p-4 border rounded-md bg-background hover:bg-muted/50 cursor-pointer transition-colors">
                           <p className="font-mono text-xs text-muted-foreground">BLOCK {index + 1}: {block.block_type.toUpperCase()}</p>
                           <div className="mt-2 p-2 border-l-4 pointer-events-none">
-                            {/* ... (Your block previews) ... */}
                             {block.block_type === 'text' && typeof block.block_data.content === 'string' && (
                               <div className="text-sm line-clamp-2" dangerouslySetInnerHTML={{ __html: block.block_data.content }} />
                             )}
@@ -436,7 +431,6 @@ export default function EditTopicForm({
                   </TabsContent>
                 ))}
               </Tabs>
-              {/* --- Add Block Buttons --- */}
               <div className="mt-6 flex flex-wrap gap-4 border-t pt-6">
                 <Button variant="secondary" onClick={() => handleAddBlock('text')}><PlusCircle className="mr-2 h-4 w-4" />Add Text</Button>
                 <Button variant="secondary" onClick={() => handleAddBlock('code')}><PlusCircle className="mr-2 h-4 w-4" />Add Code</Button>
@@ -459,7 +453,6 @@ export default function EditTopicForm({
           </Card>
         </div>
         
-        {/* --- Topic Settings Card --- */}
         <div className="lg:col-span-1">
           <Card>
             <CardHeader>
@@ -490,7 +483,6 @@ export default function EditTopicForm({
         </div>
       </div>
 
-      {/* --- Edit Block Dialog --- */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader><DialogTitle>Edit Content Block</DialogTitle></DialogHeader>
@@ -498,7 +490,6 @@ export default function EditTopicForm({
             {editingBlock?.block_type === 'text' && <RichTextEditor content={String(currentBlockData.content ?? '')} onChange={(val: string) => setCurrentBlockData({ content: val })} />}
             {editingBlock?.block_type === 'code' && <CodeEditor initialCode={String(currentBlockData.code ?? '')} onChange={(val: string | undefined) => setCurrentBlockData({ ...currentBlockData, code: val || '' })} />}
             {editingBlock?.block_type === 'table' && <div><Label>Table Data (JSON)</Label><Textarea value={JSON.stringify(currentBlockData, null, 2)} onChange={(e) => { try { setCurrentBlockData(JSON.parse(e.target.value) as Record<string, unknown>) } catch { /* Handle parse error */ } }} className="min-h-[300px] font-mono"/></div>}
-            {/* ... (Your 'image' block editor) ... */}
             {editingBlock?.block_type === 'image' && (
               <div className="space-y-4">
                 {typeof currentBlockData.src === 'string' && (
@@ -541,7 +532,6 @@ export default function EditTopicForm({
                 </div>
               </div>
             )}
-            {/* ... (Your 'task' block editor) ... */}
             {editingBlock?.block_type === 'task' && (
               <div className="space-y-4">
                 <div>

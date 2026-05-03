@@ -3,6 +3,7 @@ import { createServer } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { getPistonLanguage } from '@/lib/utils';
 
 type TestCase = {
   input: string;
@@ -20,6 +21,7 @@ type QuestionWithTestCases = {
   question_type: 'theory' | 'coding';
   correct_answer: string;
   test_cases?: TestCase[] | null;
+  languages?: { name: string; version: string } | null;
 };
 
 type TestQuestionJoin = {
@@ -136,7 +138,7 @@ export async function POST(request: Request) {
         }
         const { data: questionsData, error: questionsError } = await supabase
             .from('questions')
-            .select('*, test_cases')
+            .select('*, test_cases, languages(name, version)')
             .in('id', questionIds);
         
         if (questionsError) throw questionsError;
@@ -145,7 +147,7 @@ export async function POST(request: Request) {
     } else {
         const { data: testData, error: testError } = await supabase
             .from('tests')
-            .select('id, test_questions( questions(*, test_cases) )')
+            .select('id, test_questions( questions(*, test_cases, languages(name, version)) )')
             .eq('topic_id', topicId)
             .eq('test_type', testType)
             .single();
@@ -176,6 +178,16 @@ export async function POST(request: Request) {
       if (question.question_type === 'theory') {
         isCorrect = userAnswer === question.correct_answer;
       } else if (question.question_type === 'coding') {
+        // Get language information for this question
+        const languageName = question.languages?.name || 'python';
+        const langInfo = getPistonLanguage(languageName);
+        
+        if (!langInfo) {
+          console.error(`Language "${languageName}" is not configured for question ${question.id}`);
+          // Skip this question or use default python
+          continue;
+        }
+
         const testCases: TestCase[] = (question.test_cases && question.test_cases.length > 0)
             ? question.test_cases
             : [{ input: '', output: question.correct_answer }];
@@ -185,12 +197,52 @@ export async function POST(request: Request) {
           const executeResponse = await fetch(new URL('/api/execute', request.url).href, {
              method: 'POST',
              headers: { 'Content-Type': 'application/json' },
-             body: JSON.stringify({ code: userAnswer, language: 'python', stdin: tc.input || '' }),
+             body: JSON.stringify({ 
+               code: userAnswer, 
+               language: langInfo.pistonName, 
+               version: langInfo.version,
+               stdin: tc.input || '' 
+             }),
           });
+          
+          if (!executeResponse.ok) {
+            allTestsPassed = false;
+            const errorData = await executeResponse.json();
+            userOutput = errorData.error || 'Execution failed';
+            break;
+          }
+          
           const result = await executeResponse.json();
-          userOutput = result.output || result.error || '(No output)';
-
-          if (!executeResponse.ok || result.output?.trim() !== tc.output.trim()) {
+          userOutput = result.stdout || result.stderr || '';
+          
+          // Compare output with expected result
+          const actualOutput = (userOutput || '').trim();
+          const expectedOutput = (tc.output || '').trim();
+          
+          // Use flexible comparison like in practice tab
+          let outputMatches = actualOutput === expectedOutput;
+          
+          if (!outputMatches && actualOutput && expectedOutput) {
+            // Try different comparison strategies
+            const comparisons = [
+              // Remove all whitespace
+              actualOutput.replace(/\s/g, '') === expectedOutput.replace(/\s/g, ''),
+              // Normalize whitespace
+              actualOutput.replace(/\s+/g, ' ').trim() === expectedOutput.replace(/\s+/g, ' ').trim(),
+              // Remove quotes if present
+              actualOutput.replace(/['"]/g, '') === expectedOutput.replace(/['"]/g, ''),
+              // Case insensitive
+              actualOutput.toLowerCase() === expectedOutput.toLowerCase(),
+              // Check if output contains expected
+              actualOutput.includes(expectedOutput),
+              // Check if expected contains output
+              expectedOutput.includes(actualOutput)
+            ];
+            
+            outputMatches = comparisons.some(Boolean);
+          }
+          
+          if (!outputMatches) {
             allTestsPassed = false;
             break;
           }

@@ -111,7 +111,7 @@ export function SkillModuleManager({
         <div>
           <CardTitle>All Skill Modules</CardTitle>
           <CardDescription>
-            The "Boxes" of skills that make up a Career Path.
+            The &quot;Boxes&quot; of skills that make up a Career Path.
           </CardDescription>
         </div>
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -124,7 +124,7 @@ export function SkillModuleManager({
             <DialogHeader>
               <DialogTitle>Add New Skill Module</DialogTitle>
               <DialogDescription>
-                Define a new skill "Box" (e.g., "JavaScript Basics").
+                Define a new skill &quot;Box&quot; (e.g., &quot;JavaScript Basics&quot;).
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">

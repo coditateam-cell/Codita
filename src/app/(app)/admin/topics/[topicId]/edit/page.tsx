@@ -56,7 +56,7 @@ export default async function EditTopicPage({
       <h1 className="text-2xl font-bold mb-6">Edit Topic</h1>
       <EditTopicFormLoader
         topic={topic}
-        initialContentBlocks={contentBlocks as any}
+        initialContentBlocks={contentBlocks}
         languages={languages}
       />
     </div>

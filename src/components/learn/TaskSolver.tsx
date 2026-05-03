@@ -42,22 +42,22 @@ function MarkdownRenderer({ content }: { content: string }) {
   useEffect(() => {
     const processMarkdown = async () => {
       const result = await remark()
-      .use(remarkHtml).process(content);
+        .use(remarkHtml).process(content);
       setHtml(String(result));
     };
     processMarkdown().catch(console.error);
   }, [content]);
   return (
-  <div
-    className="prose prose-sm dark:prose-invert max-w-none p-4 whitespace-pre-wrap break-words"
-    style={{
-      whiteSpace: 'pre-wrap',
-      wordBreak: 'break-word',
-      fontFamily: 'monospace',
-    }}
-    dangerouslySetInnerHTML={{ __html: html }}
-  />
-);
+    <div
+      className="prose prose-sm dark:prose-invert max-w-none p-4 whitespace-pre-wrap break-words"
+      style={{
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+        fontFamily: 'monospace',
+      }}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }
 
 export default function TaskSolver({ blockData, languageName }: TaskSolverProps) { // <-- 3. GET THE PROP
@@ -103,11 +103,11 @@ export default function TaskSolver({ blockData, languageName }: TaskSolverProps)
       setOutput(resultOutput);
 
       if (!response.ok) throw new Error(resultOutput || data.error || data.message);
-      
+
       return resultOutput;
     } catch (error: unknown) {
       // ... (your existing error handling)
-      let errorMessage = `Error: ${ (error instanceof Error ? error.message : String(error))}.`;
+      let errorMessage = `Error: ${(error instanceof Error ? error.message : String(error))}.`;
       if (error instanceof Error && error.message.toLowerCase().includes('failed to fetch')) {
         errorMessage += '\n\nThis might be a network issue or a browser extension (like an ad blocker) blocking the request. Please check your network and try disabling extensions for this site.';
       }
@@ -127,7 +127,35 @@ export default function TaskSolver({ blockData, languageName }: TaskSolverProps)
     if (result !== null) {
       const formattedResult = result.trim();
       const formattedExpected = (blockData.expected_output || "").trim();
-      if (formattedResult === formattedExpected) { setSubmissionStatus('correct'); } else { setSubmissionStatus('incorrect'); }
+      
+      // Use flexible comparison like in practice tab
+      let isCorrect = formattedResult === formattedExpected;
+      
+      if (!isCorrect && formattedResult && formattedExpected) {
+        // Try different comparison strategies
+        const comparisons = [
+          // Remove all whitespace
+          formattedResult.replace(/\s/g, '') === formattedExpected.replace(/\s/g, ''),
+          // Normalize whitespace
+          formattedResult.replace(/\s+/g, ' ').trim() === formattedExpected.replace(/\s+/g, ' ').trim(),
+          // Remove quotes if present
+          formattedResult.replace(/['"]/g, '') === formattedExpected.replace(/['"]/g, ''),
+          // Case insensitive
+          formattedResult.toLowerCase() === formattedExpected.toLowerCase(),
+          // Check if output contains expected
+          formattedResult.includes(formattedExpected),
+          // Check if expected contains output
+          formattedExpected.includes(formattedResult)
+        ];
+        
+        isCorrect = comparisons.some(Boolean);
+      }
+      
+      if (isCorrect) { 
+        setSubmissionStatus('correct'); 
+      } else { 
+        setSubmissionStatus('incorrect'); 
+      }
     }
   };
 
@@ -149,47 +177,47 @@ export default function TaskSolver({ blockData, languageName }: TaskSolverProps)
   };
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 overflow-hidden">
-        <div className="flex flex-col overflow-y-auto">
-          <Tabs value={activeTab} onValueChange={handleTabsChange} className="flex-1 flex flex-col">
-            <TabsList className="w-full grid grid-cols-2">
+    <div className="flex flex-col h-screen max-h-screen overflow-hidden">
+      {/* Main content area */}
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 min-h-0 overflow-hidden p-4">
+        {/* Left panel - Description/Solution */}
+        <div className="flex flex-col min-h-0 overflow-hidden">
+          <Tabs value={activeTab} onValueChange={handleTabsChange} className="flex flex-col h-full min-h-0">
+            <TabsList className="w-full grid grid-cols-2 shrink-0">
               <TabsTrigger value="description">Description</TabsTrigger>
               <TabsTrigger value="solution" disabled={!blockData.solution_code}>Solution</TabsTrigger>
             </TabsList>
-            <TabsContent value="description" className="flex-1 mt-2">
-              <MarkdownRenderer content={blockData.question_text} />
+            <TabsContent value="description" className="flex-1 mt-2 min-h-0 overflow-hidden">
+              <div className="h-full overflow-y-auto border rounded-md bg-background">
+                <MarkdownRenderer content={blockData.question_text} />
+              </div>
             </TabsContent>
             <TabsContent
               value="solution"
-              className="flex-1 mt-2 bg-gray-900 rounded-md"
-              style={{
-                height: '100%',
-                minHeight: 0,
-                margin: 0,
-                border: 'none',
-                overflow: 'hidden'
-              }}
+              className="flex-1 mt-2 min-h-0 overflow-hidden"
             >
-              <SyntaxHighlighter
-                language={languageName.toLowerCase() || "python"} // Use dynamic language
-                style={materialDark}
-                customStyle={{
-                  margin: 0,
-                  border: 'none',
-                  height: '100%',
-                  minHeight: 0,
-                  boxShadow: 'none',
-                  background: '#18181b',
-                  color: '#f8fafc',
-                  overflow: 'hidden'
-                }}
-                codeTagProps={{ className: "text-sm" }}
-              >
-                {blockData.solution_code || ''}
-              </SyntaxHighlighter>
+              <div className="h-full overflow-hidden rounded-md border">
+                <SyntaxHighlighter
+                  language={languageName.toLowerCase() || "python"}
+                  style={materialDark}
+                  customStyle={{
+                    margin: 0,
+                    border: 'none',
+                    height: '100%',
+                    minHeight: 0,
+                    boxShadow: 'none',
+                    background: '#18181b',
+                    color: '#f8fafc',
+                    overflow: 'auto'
+                  }}
+                  codeTagProps={{ className: "text-sm" }}
+                >
+                  {blockData.solution_code || ''}
+                </SyntaxHighlighter>
+              </div>
             </TabsContent>
           </Tabs>
+
           <AlertDialog open={showSolutionDialog} onOpenChange={setShowSolutionDialog}>
             <AlertDialogContent>
               <AlertDialogHeader>
@@ -205,17 +233,27 @@ export default function TaskSolver({ blockData, languageName }: TaskSolverProps)
             </AlertDialogContent>
           </AlertDialog>
         </div>
-        <div className="flex flex-col gap-2 h-full">
-          <div className="flex-1 relative">
-            <CodeEditor initialCode={code} onChange={(value) => setCode(value || '')} />
+
+        {/* Right panel - Code Editor and Output */}
+        <div className="flex flex-col gap-4 min-h-0 overflow-hidden">
+          {/* Code Editor */}
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <CodeEditor 
+              initialCode={code} 
+              onChange={(value) => setCode(value || '')} 
+              language={languageName.toLowerCase()}
+            />
           </div>
-          <div className="flex flex-col h-[35%] pb-4">
-            <Tabs value={outputTab} onValueChange={setOutputTab} className="flex-1 flex flex-col bg-muted/30 rounded-md border">
-              <TabsList className="px-2 pt-2 bg-transparent justify-start">
+
+          {/* Output Panel */}
+          <div className="h-80 flex flex-col min-h-0 overflow-hidden">
+            <Tabs value={outputTab} onValueChange={setOutputTab} className="flex flex-col h-full bg-muted/30 rounded-md border">
+              <TabsList className="px-2 pt-2 bg-transparent justify-start shrink-0">
                 <TabsTrigger value="output">Console</TabsTrigger>
                 <TabsTrigger value="testcases">Testcase</TabsTrigger>
               </TabsList>
-              <TabsContent value="output" className="flex-1 p-2">
+
+              <TabsContent value="output" className="flex-1 p-2 min-h-0 overflow-hidden">
                 {submissionStatus === 'correct' && (
                   <div className="h-full flex flex-col items-center justify-center gap-2 text-green-500">
                     <CheckCircle2 className="h-10 w-10" />
@@ -237,13 +275,9 @@ export default function TaskSolver({ blockData, languageName }: TaskSolverProps)
                   </pre>
                 )}
               </TabsContent>
-              <TabsContent
-                value="testcases"
-                className="flex-1 p-2 text-sm"
-              >
-                <div
-                  className="h-full rounded-md bg-gray-900 p-4 text-white space-y-4 overflow-y-auto max-h-[250px] pb-24"
-                >
+
+              <TabsContent value="testcases" className="flex-1 p-2 text-sm min-h-0 overflow-hidden">
+                <div className="h-full rounded-md bg-gray-900 p-4 text-white space-y-4 overflow-y-auto">
                   <div>
                     <p className="font-semibold text-gray-400 mb-1">Input (stdin):</p>
                     <pre className="whitespace-pre-wrap">{blockData.test_input || '(No input)'}</pre>
@@ -258,7 +292,9 @@ export default function TaskSolver({ blockData, languageName }: TaskSolverProps)
           </div>
         </div>
       </div>
-      <div className="flex justify-end gap-4 p-4 bg-background sticky bottom-0 border-t border-border md:w-1/2 ml-auto rounded-b-md shadow-sm">
+
+      {/* Action buttons - Fixed at bottom */}
+      <div className="shrink-0 flex justify-end gap-4 p-4 bg-background border-t border-border">
         <Button variant="secondary" onClick={handleRun} disabled={isLoading}>
           {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
           Run

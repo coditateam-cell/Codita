@@ -191,7 +191,7 @@ export default function LeaderboardClientPage({
                 ) : (
                   <>
                     <TabsContent value="global"><UserRankingList users={courseLeaderboard as UserRank[]} /></TabsContent>
-                    <TabsContent value="universities"><UniversityRankingList universities={overallLeaderboard as UniversityRank[]} /></TabsContent>
+                    <TabsContent value="university"><UserRankingList users={courseLeaderboard as UserRank[]} /></TabsContent>
                   </>
                 )}
               </CardContent>

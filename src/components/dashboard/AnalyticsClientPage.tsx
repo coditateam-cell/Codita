@@ -1,13 +1,13 @@
-// src/components/dashboard/AnalyticsClientPage.tsx
+// src/components/dashboard/AnalyticsClientPage.tsx (Upgraded for Phase 2)
 'use client';
 import { cn } from "@/lib/utils";
-
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Clock, Target, ShieldCheck } from "lucide-react";
 
 interface AnalyticsClientPageProps {
+  activeCourseTitle: string; // <-- NEW PROP
   topicPerformance: { name: string, score: number }[];
   performanceMetrics: {
     avgTimePerCodingQuestion: string;
@@ -18,6 +18,7 @@ interface AnalyticsClientPageProps {
 }
 
 export default function AnalyticsClientPage({
+  activeCourseTitle, // <-- Use the new prop
   topicPerformance,
   performanceMetrics,
   scoreTrend
@@ -33,10 +34,12 @@ export default function AnalyticsClientPage({
 
   return (
     <div className="p-6 lg:p-8 flex flex-col gap-8">
+      {/* --- HEADER IS UPDATED --- */}
       <div className="text-center">
-        <h1 className="text-3xl font-bold">Personalized Analytics</h1>
-        <p className="text-gray-500 mt-2">Discover your strengths, weaknesses, and learning trends.</p>
+        <h1 className="text-3xl font-bold">{activeCourseTitle} Analytics</h1>
+        <p className="text-gray-500 mt-2">Discover your strengths and weaknesses for this course.</p>
       </div>
+      {/* --- END OF UPDATE --- */}
 
       {/* Performance Metrics */}
       <div className="grid gap-6 md:grid-cols-3">
@@ -47,7 +50,7 @@ export default function AnalyticsClientPage({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{performanceMetrics.avgTimePerCodingQuestion}</div>
-            <p className="text-xs text-muted-foreground">Speed and accuracy balance</p>
+            <p className="text-xs text-muted-foreground">For this course&apos;s tests</p>
           </CardContent>
         </Card>
         <Card>
@@ -57,7 +60,7 @@ export default function AnalyticsClientPage({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{performanceMetrics.codingAccuracy}%</div>
-            <p className="text-xs text-muted-foreground">Practical application score</p>
+            <p className="text-xs text-muted-foreground">For this course&apos;s questions</p>
           </CardContent>
         </Card>
         <Card>
@@ -67,7 +70,7 @@ export default function AnalyticsClientPage({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{performanceMetrics.theoryAccuracy}%</div>
-            <p className="text-xs text-muted-foreground">Conceptual understanding</p>
+            <p className="text-xs text-muted-foreground">For this course&apos;s questions</p>
           </CardContent>
         </Card>
       </div>
@@ -77,7 +80,7 @@ export default function AnalyticsClientPage({
         <Card>
           <CardHeader>
             <CardTitle>Strong vs. Weak Topics</CardTitle>
-            <CardDescription>Based on your recent test scores.</CardDescription>
+            <CardDescription>Based on your test scores in this course.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -97,7 +100,7 @@ export default function AnalyticsClientPage({
         <Card>
           <CardHeader>
             <CardTitle>Score Improvement</CardTitle>
-            <CardDescription>Your average test score trend over the last 4 weeks.</CardDescription>
+            <CardDescription>Your average test score trend for this course.</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={200}>

@@ -42,16 +42,19 @@ export default function CodingQuestion({
       {/* Right Side: Editor and Output */}
       <div className="flex-1 md:w-1/2 flex flex-col gap-4">
         <div className="flex-1 relative">
-          <CodeEditor initialCode={userCode} onChange={onCodeChange} />
+          <CodeEditor
+            initialCode={userCode}
+            onChange={onCodeChange}
+            language={languageName.toLowerCase()}
+          />
         </div>
         <div className="h-[150px] flex flex-col">
           <div className="flex-1 p-4 bg-muted rounded-md text-sm whitespace-pre-wrap font-mono overflow-y-auto">
             {isSubmitted ? (
               // Show submission result
               <div
-                className={`flex items-center gap-2 font-semibold ${
-                  isCorrect ? 'text-green-500' : 'text-red-500'
-                }`}
+                className={`flex items-center gap-2 font-semibold ${isCorrect ? 'text-green-500' : 'text-red-500'
+                  }`}
               >
                 {isCorrect ? (
                   <CheckCircle2 className="h-4 w-4" />

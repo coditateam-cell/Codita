@@ -217,7 +217,7 @@ export default function PracticePage() {
       <PracticeQuestionDialog
         isOpen={!!selectedQuestion}
         onOpenChange={(isOpen) => !isOpen && setSelectedQuestion(null)}
-        question={selectedQuestion as any}
+        question={selectedQuestion}
         onAttempt={handleAttempt}
       />
     </div>

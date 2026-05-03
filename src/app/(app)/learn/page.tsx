@@ -1,4 +1,4 @@
-// src/app/learn/page.tsx (Updated)
+// src/app/(app)/learn/page.tsx (Updated)
 import LearnPageClient from './LearnPageClient';
 
 export default function LearnPage() {

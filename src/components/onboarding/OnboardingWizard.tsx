@@ -67,8 +67,11 @@ function OnboardingWizardComponent({ user }: { user: User }) {
   // --- 2. UPDATE THE DATA FETCH QUERY ---
   useEffect(() => {
     if (!pathId) {
-      toast.error("No course selected. Redirecting...");
-      router.push("/courses");
+      // Show a smooth loading state before redirecting
+      setTimeout(() => {
+        toast.error("Please select a learning path first.");
+        router.push("/courses");
+      }, 1000); // Give a brief moment for the page to load
       return;
     }
 

@@ -60,14 +60,14 @@ export default function ViewRoadmapPage() {
 
       // --- 3. GROUP BY SKILL MODULE ---
       const groups = userRoadmap.reduce((acc, item) => {
-        const topic = (item as any).topics;
-        const module = topic?.skill_modules;
+        const topic = (item as { topics: { id: string; title: string; skill_modules: { id: string; name: string } } }).topics;
+        const skillModule = topic?.skill_modules;
 
-        if (topic && module) {
-          if (!acc[module.id]) {
-            acc[module.id] = { id: module.id, name: module.name, topics: [] };
+        if (topic && skillModule) {
+          if (!acc[skillModule.id]) {
+            acc[skillModule.id] = { id: skillModule.id, name: skillModule.name, topics: [] };
           }
-          acc[module.id].topics.push({ id: topic.id, title: topic.title });
+          acc[skillModule.id].topics.push({ id: topic.id, title: topic.title });
         }
         return acc;
       }, {} as GroupedRoadmap);
@@ -188,7 +188,7 @@ export default function ViewRoadmapPage() {
                 Your Personalized Roadmap
               </h1>
               <p className="text-slate-300 text-xl max-w-2xl mx-auto">
-                This is the custom learning path we've built just for you. Let's get started!
+                This is the custom learning path we&apos;ve built just for you. Let&apos;s get started!
               </p>
             </motion.div>
             
@@ -257,7 +257,7 @@ export default function ViewRoadmapPage() {
                 className="mt-12 pt-8 border-t border-slate-700/50 text-center"
               >
                 <p className="text-slate-400 mb-6 text-lg">
-                  You can always customize this later from the 'Roadmap' tab in your dashboard.
+                  You can always customize this later from the &apos;Roadmap&apos; tab in your dashboard.
                 </p>
                 <motion.div
                   whileHover={{ scale: 1.05, y: -2 }}

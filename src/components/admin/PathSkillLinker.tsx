@@ -139,7 +139,7 @@ export function PathSkillLinker({
       <CardHeader>
         <CardTitle>Course Blueprints (Path → Skills)</CardTitle>
         <CardDescription>
-          Select a Career Path to see and edit its "blueprint" of skill modules.
+          Select a Career Path to see and edit its &quot;blueprint&quot; of skill modules.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

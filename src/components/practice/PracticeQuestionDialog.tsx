@@ -22,7 +22,7 @@ type Question = {
     languages: { name: string } | null; // <-- Add this nested type
   } | null;
   options: { [key: string]: string } | null;
-  correct_answer: string;
+  correct_answer: string | null;
   explanation: string;
   code_stub?: string | null;
 };
@@ -75,14 +75,14 @@ export default function PracticeQuestionDialog({ question, isOpen, onOpenChange,
     let result = false;
 
     if (question.question_type === 'theory') {
-      result = userAnswer === question.correct_answer;
+      result = userAnswer === (question.correct_answer || '');
     } else if (question.question_type === 'coding') {
       // 3. FIX THE API CALL: Make it "Language-Aware"
-      const languageName = question.topics?.languages?.name;
-      const langInfo = languageName ? getPistonLanguage(languageName) : null;
+      const languageName = question.topics?.languages?.name || "python";
+      const langInfo = getPistonLanguage(languageName);
 
       if (!langInfo) {
-        toast.error(`Language "${languageName || 'unknown'}" is not configured.`);
+        toast.error(`Language "${languageName}" is not configured.`);
         setIsChecking(false);
         return;
       }
@@ -95,6 +95,7 @@ export default function PracticeQuestionDialog({ question, isOpen, onOpenChange,
             code: userAnswer,
             language: langInfo.pistonName,
             version: langInfo.version,
+            stdin: "",
           }),
         });
         
@@ -105,7 +106,46 @@ export default function PracticeQuestionDialog({ question, isOpen, onOpenChange,
         
         if (!response.ok) throw new Error(output || data.error || data.message);
         
-        result = output === question.correct_answer.trim();
+        // Add null check for correct_answer
+        const expectedOutput = (question.correct_answer || '').trim();
+        
+        // Debug logging to see what we're comparing
+        console.log('Actual output:', JSON.stringify(output));
+        console.log('Expected output:', JSON.stringify(expectedOutput));
+        
+        result = output === expectedOutput;
+        
+        // If exact match fails, try more flexible comparisons
+        if (!result && output && expectedOutput) {
+          // Try different comparison strategies
+          const comparisons = [
+            // Remove all whitespace
+            output.replace(/\s/g, '') === expectedOutput.replace(/\s/g, ''),
+            // Normalize whitespace
+            output.replace(/\s+/g, ' ').trim() === expectedOutput.replace(/\s+/g, ' ').trim(),
+            // Remove quotes if present
+            output.replace(/['"]/g, '') === expectedOutput.replace(/['"]/g, ''),
+            // Case insensitive
+            output.toLowerCase() === expectedOutput.toLowerCase(),
+            // Check if output contains expected (for cases where there might be extra output)
+            output.includes(expectedOutput.trim()),
+            // Check if expected contains output
+            expectedOutput.includes(output.trim())
+          ];
+          
+          result = comparisons.some(Boolean);
+          
+          console.log('Flexible comparison results:', {
+            exact: output === expectedOutput,
+            noWhitespace: comparisons[0],
+            normalizedWhitespace: comparisons[1], 
+            noQuotes: comparisons[2],
+            caseInsensitive: comparisons[3],
+            outputContains: comparisons[4],
+            expectedContains: comparisons[5],
+            finalResult: result
+          });
+        }
 
       } catch (error: unknown) {
         toast.error(`Execution failed: ${(error instanceof Error ? error.message : String(error))}`);

@@ -95,7 +95,7 @@ export function CareerPathManager({ initialPaths }: CareerPathManagerProps) {
         <div>
           <CardTitle>All Career Paths</CardTitle>
           <CardDescription>
-            The main learning "Stacks" users can enroll in.
+            The main learning &quot;Stacks&quot; users can enroll in.
           </CardDescription>
         </div>
         <Dialog open={isOpen} onOpenChange={setIsOpen}>

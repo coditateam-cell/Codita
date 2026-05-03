@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { code, language, version } = await request.json();
+  const { code, language, version, stdin } = await request.json();
 
   if (!code || !language || !version) {
     return NextResponse.json(
@@ -35,11 +35,9 @@ export async function POST(request: Request) {
             content: code,
           },
         ],
-        // You can still include stdin, args, etc. if needed
-        // stdin: "",
-        // args: [],
-        // compile_timeout: 10000,
-        // run_timeout: 3000,
+        stdin: stdin || "",
+        compile_timeout: 10000,
+        run_timeout: 3000,
       }),
     });
 
@@ -56,10 +54,10 @@ export async function POST(request: Request) {
     // We'll return the 'run' object, which contains stdout and stderr
     return NextResponse.json(data.run);
 
-  } catch (error: any) {
-    console.error("Code execution error:", error.message);
+  } catch (error: unknown) {
+    console.error("Code execution error:", error instanceof Error ? error.message : 'Unknown error');
     return NextResponse.json(
-      { error: "Failed to execute code", details: error.message },
+      { error: "Failed to execute code", details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }
     );
   }

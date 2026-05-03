@@ -53,6 +53,7 @@ function InteractiveCodeBlock({ blockData, languageName }: { blockData: CodeBloc
           code,
           language: langInfo.pistonName,
           version: langInfo.version,
+          stdin: "",
         }),
       });
       

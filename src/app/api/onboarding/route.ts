@@ -26,7 +26,9 @@ export async function POST(request: Request) {
     //
     // STEP 1: Get user and new dynamic choices
     //
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 401 });
     }
@@ -69,33 +71,44 @@ export async function POST(request: Request) {
       );
     }
 
-    console.log(`[LOG] Processing path: "${careerPath.title}" (Type: ${careerPath.path_type})`);
+    console.log(
+      `[LOG] Processing path: "${careerPath.title}" (Type: ${careerPath.path_type})`
+    );
 
     //
     // STEP 3: Generate the topic list based on the path type
     //
     let topicsToProcess: TopicInfo[] = [];
+    // --- FIX 1A: This variable will hold our final list of topic IDs ---
+    let finalRoadmapTopicIds: string[] = [];
 
     if (careerPath.path_type === "LANGUAGE") {
       // --- LOGIC FOR "LANGUAGE" PATHS (Uses old roadmap_mapping) ---
-      
+
       const knowledgeLevel = knowledgeLevels.level; // e.g., 3
       if (!knowledgeLevel || !primaryGoal) {
-         console.error("[ERROR] Missing knowledgeLevel or primaryGoal for LANGUAGE path.");
-         return NextResponse.json({ error: "Missing choices for this path." }, { status: 400 });
+        console.error(
+          "[ERROR] Missing knowledgeLevel or primaryGoal for LANGUAGE path."
+        );
+        return NextResponse.json(
+          { error: "Missing choices for this path." },
+          { status: 400 }
+        );
       }
-      
-      console.log(`[LOG] LANGUAGE path: Using roadmap_mapping with level=${knowledgeLevel}, goal=${primaryGoal}`);
-      
+
+      console.log(
+        `[LOG] LANGUAGE path: Using roadmap_mapping with level=${knowledgeLevel}, goal=${primaryGoal}`
+      );
+
       const { data: mapping, error: mappingError } = await supabase
         .from("roadmap_mapping")
         .select("topic_codes")
         .eq("knowledge_level", knowledgeLevel)
         .eq("goal_code", primaryGoal)
         .single();
-      
+
       if (mappingError) throw mappingError;
-      
+
       const topic_codes = mapping?.topic_codes || [];
       if (topic_codes.length > 0) {
         const { data: topics, error: topicsError } = await supabase
@@ -105,12 +118,11 @@ export async function POST(request: Request) {
         if (topicsError) throw topicsError;
         topicsToProcess = topics || [];
       }
-      
     } else {
       // --- LOGIC FOR "CAREER" PATHS (Uses new skill_module_mapping) ---
-      
+
       console.log(`[LOG] CAREER path: Using skill_module_mapping...`);
-      
+
       // 1. Get all linked skill modules for this path, IN ORDER
       const { data: pathSkills, error: pathSkillsError } = await supabase
         .from("career_path_skill_modules")
@@ -123,18 +135,16 @@ export async function POST(request: Request) {
       const allTopicIdsForRoadmap: string[] = [];
 
       // 2. Loop through each skill, get its level, and find its topics
-      // 2. Loop through each skill, get its level, and find its topics
       for (const item of pathSkills) {
-        
         // --- START FIX ---
         // Handle Supabase's ambiguous join type (object vs array)
         const skill_data = item.skill_modules;
         let skill: { id: string; name: string } | null = null;
-        
+
         if (!skill_data) {
           continue; // Skip if null
         }
-        
+
         if (Array.isArray(skill_data)) {
           if (skill_data.length > 0) {
             skill = skill_data[0]; // It's an array, take the first
@@ -152,68 +162,79 @@ export async function POST(request: Request) {
         const userLevel = knowledgeLevels[skillName]; // e.g., knowledgeLevels['html'] -> 2
 
         if (userLevel === undefined) {
-          console.warn(`[WARN] No knowledge level provided for skill: ${skillName}`);
+          console.warn(
+            `[WARN] No knowledge level provided for skill: ${skillName}`
+          );
           continue;
         }
 
-        console.log(`[LOG] ... processing skill "${skill.name}" at level ${userLevel}`);
-        
+        console.log(
+          `[LOG] ... processing skill "${skill.name}" at level ${userLevel}`
+        );
+
         // 3. Find topic lists for this skill AT OR ABOVE the user's level
-        const { data: mappings, error: skillMapError } = await supabase
-          .from("skill_module_mapping")
-          .select("topic_ids_list")
-          .eq("skill_id", skill.id)
-          .gte("knowledge_level", userLevel) // <-- THIS IS THE FIX
-          .order("knowledge_level", { ascending: true }); // Ensure topics are in order
-if (skillMapError || !mappings || mappings.length === 0) {
-           console.warn(`[WARN] No skill_module_mapping found for skill_id=${skill.id} at or above level=${userLevel}`);
-           continue;
-        }
+        const { data: mappings, error: skillMapError } = await supabase
+          .from("skill_module_mapping")
+          .select("topic_ids_list")
+          .eq("skill_id", skill.id)
+          .gte("knowledge_level", userLevel) // <-- THIS IS THE FIX
+          .order("knowledge_level", { ascending: true }); // Ensure topics are in order
+        if (skillMapError || !mappings || mappings.length === 0) {
+          console.warn(
+            `[WARN] No skill_module_mapping found for skill_id=${skill.id} at or above level=${userLevel}`
+          );
+          continue;
+        }
 
         // Flatten all the topic lists from all future levels
-        const topicLists = mappings.map(m => m.topic_ids_list);
-        allTopicIdsForRoadmap.push(...topicLists.flat());
+        const topicLists = mappings.map((m) => m.topic_ids_list);
+        allTopicIdsForRoadmap.push(...topicLists.flat());
       }
-      
+
       // 4. Fetch all topics for the entire roadmap
       if (allTopicIdsForRoadmap.length > 0) {
         const { data: topics, error: topicsError } = await supabase
           .from("topics")
           .select("id, title, topic_code, auto_complete")
           .in("id", allTopicIdsForRoadmap);
-        
+
         if (topicsError) throw topicsError;
-        
+
         // Re-sort the fetched topics to match the order from the mapping
         topicsToProcess = allTopicIdsForRoadmap
-          .map(id => topics?.find(t => t.id === id))
+          .map((id) => topics?.find((t) => t.id === id))
           .filter(Boolean) as TopicInfo[];
       }
     }
 
-    console.log(`[LOG] Total topics generated for roadmap: ${topicsToProcess.length}`);
+    console.log(
+      `[LOG] Total topics generated for roadmap: ${topicsToProcess.length}`
+    );
+    // --- FIX 1B: Assign the final list of IDs ---
+    finalRoadmapTopicIds = topicsToProcess.map((topic) => topic.id);
 
     //
-    // STEP 4: Clear old roadmap and save the new one
+    // STEP 4: Clear old roadmap (from Phase 1 table) and save progress
     //
-    
     // --- Get existing completed topics BEFORE deleting roadmap ---
     const { data: existingProgress } = await supabase
-        .from('user_topic_progress')
-        .select('topic_id')
-        .eq('user_id', user.id);
-    const completedTopicIds = new Set(existingProgress?.map(p => p.topic_id) || []);
-    
+      .from("user_topic_progress")
+      .select("topic_id")
+      .eq("user_id", user.id);
+    const completedTopicIds = new Set(
+      existingProgress?.map((p) => p.topic_id) || []
+    );
+
     // --- Delete existing roadmap ---
     console.log(`[LOG] Deleting existing roadmap for user ${user.id}`);
-    await supabase.from('user_roadmap_topics').delete().eq('user_id', user.id);
-    
+    await supabase.from("user_roadmap_topics").delete().eq("user_id", user.id);
+
     // --- Prepare and insert new roadmap and progress data ---
     const roadmapToInsert = topicsToProcess.map((topic, index) => ({
       user_id: user.id,
       topic_id: topic.id,
       sequence: index + 1,
-      status: topic.auto_complete ? 'completed' : 'not_started'
+      status: topic.auto_complete ? "completed" : "not_started",
     }));
 
     if (roadmapToInsert.length > 0) {
@@ -222,23 +243,25 @@ if (skillMapError || !mappings || mappings.length === 0) {
 
       // Insert progress for new auto-completed topics
       const newProgressToInsert = topicsToProcess
-        .filter(topic => topic.auto_complete && !completedTopicIds.has(topic.id))
-        .map(topic => ({
+        .filter(
+          (topic) => topic.auto_complete && !completedTopicIds.has(topic.id)
+        )
+        .map((topic) => ({
           user_id: user.id,
           topic_id: topic.id,
-          level: 'completed',
-          assignment_completed: true
+          level: "completed",
+          assignment_completed: true,
         }));
-      
+
       if (newProgressToInsert.length > 0) {
         await supabase.from("user_topic_progress").upsert(newProgressToInsert);
       }
     }
-    
+
     //
     // STEP 5: Create Enrollment and Update Profile
     //
-    
+
     // 1. Create the new enrollment record
     console.log(`[LOG] Creating new user_enrollments record...`);
     const { data: newEnrollment, error: enrollmentError } = await supabase
@@ -249,15 +272,21 @@ if (skillMapError || !mappings || mappings.length === 0) {
         is_active: true,
         knowledge_levels: knowledgeLevels, // Save the JSONB
         path_xp: 0, // Start with 0 XP for this new path
+        // --- FIX 1C: This is the critical fix for your error ---
+        roadmap_topics: finalRoadmapTopicIds,
+        // --- END OF FIX ---
       })
       .select("id")
       .single();
 
     if (enrollmentError || !newEnrollment) {
-      console.error("[ERROR] Failed to create user enrollment:", enrollmentError);
+      console.error(
+        "[ERROR] Failed to create user enrollment:",
+        enrollmentError
+      );
       throw enrollmentError;
     }
-    
+
     console.log(`[LOG] New enrollment created with ID: ${newEnrollment.id}`);
 
     // 2. Set all other enrollments for this user to inactive
@@ -273,10 +302,15 @@ if (skillMapError || !mappings || mappings.length === 0) {
       .from("profiles")
       .update({
         learning_style: learningStyle,
-        active_enrollment_id: newEnrollment.id, // <-- SET THE NEW ACTIVE ENROLLMENT
+        active_enrollment_id: newEnrollment.id, // <-- Keep this
+        // --- FIX 2: Add this to match the CourseSwitcher logic ---
+        active_course_id: pathId,
+        // --- END OF FIX ---
         // Also update legacy columns for partial compatibility (optional)
-        knowledge_level: knowledgeLevels.level ? String(knowledgeLevels.level) : null,
-        primary_goal: primaryGoal
+        knowledge_level: knowledgeLevels.level
+          ? String(knowledgeLevels.level)
+          : null,
+        primary_goal: primaryGoal,
       })
       .eq("id", user.id);
 
@@ -284,17 +318,20 @@ if (skillMapError || !mappings || mappings.length === 0) {
       console.error("[ERROR] Failed to update profile:", profileUpdateError);
       // Log it but don't fail the request, enrollment was the critical part
     }
-    
-    revalidatePath('/(app)', 'layout'); // Revalidate the whole app layout
+
+    revalidatePath("/(app)", "layout"); // Revalidate the whole app layout
 
     return NextResponse.json({
       message: "Roadmap generated successfully!",
       redirectUrl: "/view-roadmap", // Send user to the roadmap/schedule page
     });
-
   } catch (error) {
-    console.error("An unexpected server error occurred during onboarding:", error);
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+    console.error(
+      "An unexpected server error occurred during onboarding:",
+      error
+    );
+    const errorMessage =
+      error instanceof Error ? error.message : "An unknown error occurred.";
     return NextResponse.json(
       { error: `An unexpected error occurred: ${errorMessage}` },
       { status: 500 }

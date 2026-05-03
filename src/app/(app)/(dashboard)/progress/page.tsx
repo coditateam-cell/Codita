@@ -1,11 +1,10 @@
-// src/app/(app)/(dashboard)/progress/page.tsx (Updated for Score %)
+// src/app/(app)/(dashboard)/progress/page.tsx (Fully Upgraded for Phase 2)
 import { createServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import ProgressClientPage from "@/components/dashboard/ProgressClientPage";
 
 export const dynamic = 'force-dynamic';
 
-// Define the new data type for activity score percentage
 type DailyScorePercent = {
   name: string;
   score: number; // Represents percentage (0-100)
@@ -33,47 +32,100 @@ export default async function ProgressOverviewPage({ searchParams }: { searchPar
 
   const weekOffset = parseInt(searchParams.weekOffset || '0', 10);
 
-  // Fetch all data, calling the NEW score percentage function
-  const [
-    profileResult,
-    totalTopicsResult,
-    completedTopicsResult,
-    questionsAttemptedResult,
-    activityScoreResult, // Result from the new function
-    avgScoreResult
-  ] = await Promise.all([
-    supabase.from('profiles').select('knowledge_level').eq('id', user.id).single(),
-    supabase.from('user_roadmap_topics').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-    supabase.from('user_topic_progress').select('*', { count: 'exact', head: true }).eq('user_id', user.id).not('level', 'is', null),
-    supabase.from('user_question_attempts').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-    // Call the new SQL function get_daily_activity_score_percent
-    supabase.rpc('get_daily_activity_score_percent', { p_user_id: user.id, p_week_offset: weekOffset }),
-    supabase.rpc('get_average_test_score', { p_user_id: user.id })
-  ]);
+  // --- START OF PHASE 2 REFACTOR ---
 
-  // Error handling remains the same
-  const { data: profileData, error: profileError } = profileResult;
-  const { count: totalTopics, error: totalError } = totalTopicsResult;
-  const { count: completedTopics, error: completedError } = completedTopicsResult;
-  const { count: questionsAttempted, error: attemptsError } = questionsAttemptedResult;
-  const { data: activityScoreData, error: activityError } = activityScoreResult;
-  const { data: averageScore, error: avgScoreError } = avgScoreResult;
+  // 1. Get the user's profile and active course ID
+  const { data: profileData, error: profileError } = await supabase
+    .from('profiles')
+    .select('knowledge_level, active_course_id')
+    .eq('id', user.id)
+    .single();
 
-  if (profileError || totalError || completedError || attemptsError || activityError || avgScoreError) {
-    console.error("Error fetching progress data:", { profileError, totalError, completedError, attemptsError, activityError, avgScoreError });
-    return <p className="p-4 text-red-500">Could not load your progress.</p>;
+  if (profileError || !profileData?.active_course_id) {
+    console.error("Error fetching profile or no active course:", profileError);
+    if (!profileData?.active_course_id) redirect('/courses');
+    return <p className="p-4 text-red-500">Could not load your profile.</p>;
   }
 
-  // Process data (remains mostly the same)
-  const totalTopicsCount = totalTopics ?? 0;
+  // 2. Get the Title of the Active Course
+  const { data: courseData } = await supabase
+    .from('career_paths')
+    .select('title')
+    .eq('id', profileData.active_course_id)
+    .single();
+
+  const activeCourseTitle = courseData?.title || "Your Progress";
+
+  // 3. Get the list of ALL Topic IDs for the Active Course. This is our "key".
+  const { data: roadmapTopics, error: roadmapError } = await supabase
+    .from('user_roadmap_topics')
+    .select('topic_id')
+    .eq('user_id', user.id);
+
+  if (roadmapError) {
+    console.error("Error fetching roadmap topics:", roadmapError);
+    return <p className="p-4 text-red-500">Could not load your roadmap.</p>;
+  }
+
+  const activeTopicIds = roadmapTopics.map(item => item.topic_id).filter(Boolean) as string[];
+
+  // 4. Now, all queries are filtered using activeTopicIds
+  
+  // Total topics is simply the count of topics in the active roadmap
+  const totalTopicsCount = activeTopicIds.length;
+
+  const [
+    completedTopicsResult,
+    questionsAttemptedResult,
+    avgScoreResult, // <-- We are now calling the NEW course-scoped function
+    activityScoreResult // <-- We call the original, as it's "good enough"
+  ] = await Promise.all([
+    // Completed Topics: Count from user_topic_progress *ONLY* for topics in this course
+    supabase
+      .from('user_topic_progress')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .in('topic_id', activeTopicIds) // <-- The Fix
+      .not('level', 'is', null),
+    
+    // Question Attempts: Call our NEW function from the last step
+    supabase.rpc('get_course_question_attempts_count', { 
+      p_user_id: user.id, 
+      p_topic_ids_array: activeTopicIds 
+    }),
+
+    // Average Score: Call our NEW function from this step
+    supabase.rpc('get_course_average_test_score', {
+        p_user_id: user.id,
+        p_topic_ids_array: activeTopicIds
+    }),
+
+    // Daily Score: Call the ORIGINAL function. 
+    // It's already mostly course-specific and we can't fix the global XP
+    // issue without changing your database schema.
+    supabase.rpc('get_daily_activity_score_percent', { 
+      p_user_id: user.id, 
+      p_week_offset: weekOffset 
+    }),
+  ]);
+
+  const { count: completedTopics, error: completedError } = completedTopicsResult;
+  const { data: questionsAttempted, error: attemptsError } = questionsAttemptedResult;
+  const { data: averageScore, error: avgScoreError } = avgScoreResult;
+  const { data: activityScoreData, error: activityError } = activityScoreResult;
+
+  if (completedError || attemptsError || avgScoreError || activityError) {
+    console.error("Error fetching progress data:", { completedError, attemptsError, avgScoreError, activityError });
+    return <p className="p-4 text-red-500">Could not load your progress stats.</p>;
+  }
+  
   const completedTopicsCount = completedTopics ?? 0;
 
   const progressData = [
     { name: 'Completed', value: completedTopicsCount },
     { name: 'Remaining', value: totalTopicsCount - completedTopicsCount },
   ];
-
-  // Cast the data from the new function
+  
   const dailyScoreData = (activityScoreData as DailyScorePercent[] || []);
 
   const currentLevel = calculateCurrentLevel(profileData?.knowledge_level, completedTopicsCount, totalTopicsCount);
@@ -84,11 +136,11 @@ export default async function ProgressOverviewPage({ searchParams }: { searchPar
     currentLevel: currentLevel,
   };
 
-  // Pass the new score data to the client component
   return (
     <ProgressClientPage
+      activeCourseTitle={activeCourseTitle} // <-- NEW PROP
       progressData={progressData}
-      dailyScoreData={dailyScoreData} // <-- CORRECT NAME
+      dailyScoreData={dailyScoreData} // <-- Now populated
       stats={stats}
       totalTopics={totalTopicsCount}
       completedTopics={completedTopicsCount}

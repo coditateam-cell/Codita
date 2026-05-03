@@ -126,7 +126,7 @@ export function SkillLevelEditor({
                 Edit Roadmap: {level.label}
               </DialogTitle>
               <DialogDescription>
-                For the "{skill.name}" skill. Select the topics
+                For the &quot;{skill.name}&quot; skill. Select the topics
                 a user at this level should learn.
               </DialogDescription>
             </DialogHeader>

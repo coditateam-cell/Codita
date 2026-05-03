@@ -1,4 +1,4 @@
-// src/app/learn/layout.tsx (Simplified)
+// src/app/(app)/learn/layout.tsx (Simplified)
 import React from 'react';
 
 export default function LearnLayout({

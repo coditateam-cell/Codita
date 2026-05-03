@@ -28,7 +28,7 @@ export default async function AdminUsersPage() {
       </CardHeader>
       <CardContent>
         <ul className="divide-y">
-          {profiles && profiles.map((profile: any) => (
+          {profiles && profiles.map((profile: Tables<'profiles'>) => (
             <li
               key={profile.id}
               className="flex items-center justify-between py-3"
